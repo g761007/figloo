@@ -204,6 +204,7 @@ export function registerSnapshotTools(server: McpServer, deps: SnapshotDeps, too
         const fromCache = file !== null && jpeg !== null;
         // An answer from the cache leaves the user's view alone.
         let viewRestored = true;
+        let viewNote: string | undefined;
         if (!file || !jpeg) {
           // Earlier calls that ran out of time left how far they got.
           const resume = earlier
@@ -232,6 +233,7 @@ export function registerSnapshotTools(server: McpServer, deps: SnapshotDeps, too
             );
           }
           viewRestored = result.viewRestored;
+          viewNote = result.viewNote;
           // A call that goes on keeps the first call's screenshot; one that started over brings its own.
           const going = earlier !== null && !result.restarted ? earlier : null;
           const shot = going ? going.jpeg : Buffer.from(result.image.data, "base64");
@@ -281,6 +283,7 @@ export function registerSnapshotTools(server: McpServer, deps: SnapshotDeps, too
               nextCursor: null,
               unreadableLayers: countUnreadable(partial.layers),
               viewRestored,
+              ...(viewNote ? { viewNote } : {}),
               elapsedMs: Date.now() - started,
             };
             return { content: [{ type: "text" as const, text: JSON.stringify(output) }], structuredContent: output as unknown as Record<string, unknown> };
@@ -323,6 +326,7 @@ export function registerSnapshotTools(server: McpServer, deps: SnapshotDeps, too
           nextCursor: next === null ? null : encodeQueryCursor(id, next, outlineQuery),
           unreadableLayers: countUnreadable(snapshotFile.layers),
           viewRestored,
+          ...(viewNote ? { viewNote } : {}),
           elapsedMs: Date.now() - started,
         }));
         log(`snapshot_layer fromCache=${fromCache} outline=${count}/${snapshotFile.layers.length} bytes=${Buffer.byteLength(JSON.stringify(output))}`);

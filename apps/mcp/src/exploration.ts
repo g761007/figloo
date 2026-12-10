@@ -404,6 +404,7 @@ export function registerExplorationTools(server: McpServer, deps: ExplorationDep
           zoom: result.zoom,
           userSelectionRestored: result.userSelectionRestored,
           viewRestored: result.viewRestored,
+          ...(result.viewNote ? { viewNote: result.viewNote } : {}),
         };
         log(`capture ref=${ref ? "layer" : "page"} ${output.width}x${output.height} crop=${output.cropSource} bytes=${Math.round((result.image.data.length * 3) / 4)} ms=${Math.round(result.elapsedMs)}`);
         return {

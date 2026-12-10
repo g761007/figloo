@@ -9,7 +9,7 @@ import { DEFAULT_LIMITS, MAX_NAME_LENGTH, OpError, STOPPED_MESSAGE, normalized, 
 import { ReadingOverlay } from "./overlay.js";
 import { layersPanel, type Row } from "./row.js";
 import { LayerTree, StopExploration, type IndexEntry, type Page } from "./tree.js";
-import { clickTab, leaveCommentMode, readUiState, restoreUiState, type UiState } from "./ui-state.js";
+import { clickTab, leaveCommentMode, pressedTool, readUiState, restoreUiState, type UiState } from "./ui-state.js";
 import { restoreView } from "./view.js";
 import type { PendingCapture } from "./capture-ops.js";
 import type { PendingExport } from "./export-ops.js";
@@ -91,16 +91,28 @@ export class ExplorerCore {
     return identity;
   }
 
+  /** Why the last putViewBack returned false, for viewNote; null after it put the view back. */
+  viewNote: string | null = null;
+
   /** Puts the user's view back, unless they used Figma since, the tab is in the background, or another operation runs. */
   async putViewBack(view: CanvasView | null, user: UserWatch): Promise<boolean> {
-    if (!view || user.interrupted() || this.doc.hidden || this.running) return false;
+    const fail = (note: string) => {
+      this.viewNote = note;
+      return false;
+    };
+    this.viewNote = null;
+    if (!view) return fail("Figloo had no view of the user's to put back");
+    if (user.interrupted()) return fail("the user used Figma meanwhile");
+    if (this.doc.hidden) return fail("the tab was in the background");
+    if (this.running) return fail("another Figloo operation was running");
     const source = new DomRowSource(this.doc);
     const canvas = source.canvasRect();
-    if (!canvas) return false;
+    if (!canvas) return fail("the canvas was not found");
     const center = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+    if (!source.canvasView()) return fail(`when putting it back, ${mirrorState(this, source)}`);
     this.running = true;
     try {
-      return await restoreView(view, {
+      const done = await restoreView(view, {
         read: () => source.canvasView(),
         center,
         wheel: (deltaX, deltaY, zoom) => source.wheel(deltaX, deltaY, zoom, center),
@@ -114,6 +126,11 @@ export class ExplorerCore {
         },
         stopped: () => user.interrupted() || this.doc.hidden,
       });
+      if (!done) {
+        const now = source.canvasView();
+        fail(now ? `the view stayed at zoom ${round(now.zoom)}, origin ${Math.round(now.x)},${Math.round(now.y)}, short of zoom ${round(view.zoom)}, origin ${Math.round(view.x)},${Math.round(view.y)}` : `the view went out of reach while putting it back: ${mirrorState(this, source)}`);
+      }
+      return done;
     } finally {
       this.running = false;
     }
@@ -367,4 +384,19 @@ export class ExplorerCore {
     const url = new URL(this.win.location.href);
     return `${url.origin}${url.pathname}?node-id=${ref.replace(":", "-")}`;
   }
+}
+
+const round = (zoom: number) => Math.round(zoom * 10_000) / 10_000;
+
+/**
+ * What the page shows about the view, for a note on why Figloo has none: whether the screen reader
+ * mirror is there and places a layer, the zoom label, the tool, and how many layers are selected.
+ */
+export function mirrorState(core: ExplorerCore, source: DomRowSource): string {
+  const mirror = core.doc.querySelector(UI_ANCHORS.mirror.selector);
+  const state = `zoom label ${source.zoomLabel() ?? "none"}, tool ${pressedTool(core.doc) ?? "unknown"}, ${core.selectedCount() ?? "unknown"} selected`;
+  if (!mirror) return `there is no screen reader mirror (${state})`;
+  const view = source.canvasView();
+  if (!view) return `the screen reader mirror places no layer: ${mirror.children.length} boxes, ${mirror.querySelectorAll("[data-nodeid]").length} layers (${state})`;
+  return `the screen reader mirror shows zoom ${round(view.zoom)}, origin ${Math.round(view.x)},${Math.round(view.y)} (${state})`;
 }

@@ -1633,6 +1633,9 @@
           },
           "viewRestored": {
             "type": "boolean"
+          },
+          "viewNote": {
+            "type": "string"
           }
         },
         "required": [
@@ -2257,6 +2260,9 @@
           },
           "viewRestored": {
             "type": "boolean"
+          },
+          "viewNote": {
+            "type": "string"
           },
           "elapsedMs": {
             "type": "number",

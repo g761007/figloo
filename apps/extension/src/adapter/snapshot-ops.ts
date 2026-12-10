@@ -177,6 +177,7 @@ export async function readSubtree(core: ExplorerCore, params: ReadSubtreeParams)
     });
   if (workEnded > 0) timings.add("finish", performance.now() - workEnded);
   const viewRestored = await timings.time("finish.view", viewBack);
+  const viewNote = viewRestored ? undefined : (core.viewNote ?? undefined);
   const { value, uiOps, elapsedMs } = ran;
   if (value.status === "too_large") {
     return {
@@ -187,6 +188,7 @@ export async function readSubtree(core: ExplorerCore, params: ReadSubtreeParams)
       childrenHasMore: value.childrenHasMore,
       userSelectionRestored: restored,
       viewRestored,
+      ...(viewNote ? { viewNote } : {}),
       uiOps,
       elapsedMs,
     };
@@ -232,6 +234,7 @@ export async function readSubtree(core: ExplorerCore, params: ReadSubtreeParams)
     walkMs: value.walkMs,
     userSelectionRestored: restored,
     viewRestored,
+    ...(viewNote ? { viewNote } : {}),
     uiOps,
     elapsedMs,
     timings: timings.toJSON(),

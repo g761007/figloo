@@ -163,6 +163,7 @@ Screenshot a layer of a context, zoomed to fit the screen, or the whole page whe
 | `zoom` | string or null |
 | `userSelectionRestored` | boolean |
 | `viewRestored` | boolean |
+| `viewNote` | string |
 
 ## export_asset
 
@@ -242,6 +243,7 @@ Read a layer and everything inside it, for implementing a page: a screenshot, an
 | `nextCursor` | string or null |
 | `unreadableLayers` | integer, at least 0 |
 | `viewRestored` | boolean |
+| `viewNote` | string |
 | `elapsedMs` | number, at least 0 |
 
 ## query_snapshot

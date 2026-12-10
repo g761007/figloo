@@ -2,7 +2,7 @@ import type { CanvasView, CaptureParams, CapturePlan, Rect } from "@figloo/proto
 import { CAPTURE_MARGIN_PX, inflate, intersect } from "../capture.js";
 import { Timings } from "../timings.js";
 import { DomRowSource } from "./dom-source.js";
-import { VIEW_UPDATE_TIMEOUT_MS, type ExplorerCore } from "./explorer-core.js";
+import { VIEW_UPDATE_TIMEOUT_MS, mirrorState, type ExplorerCore } from "./explorer-core.js";
 import { inspectionRoot, inspectionSignature, layerSize } from "./inspect.js";
 import { BACKGROUND_MESSAGE, OpError, parseZoom, sleep, watchForUser, type UserSelection, type UserWatch } from "./operation.js";
 import { learnParents } from "./tree.js";
@@ -38,6 +38,8 @@ export interface PendingCapture {
   before: UserSelection;
   /** The user's view before the capture moved it. */
   view: CanvasView | null;
+  /** Why view is null. */
+  viewNote: string | undefined;
   user: UserWatch;
   timer: ReturnType<typeof setTimeout>;
   /** Shows what hideOverlays hid. */
@@ -74,6 +76,7 @@ export async function prepareCapture(core: ExplorerCore, params: CaptureParams):
   if (core.pendingCapture) await finishCapture(core, core.pendingCapture.token);
   let before: UserSelection = { kind: "none" };
   let view: CanvasView | null = null;
+  let viewNote: string | undefined;
   let prepared = false;
   const timings = new Timings();
   const showOverlays = hideOverlays(core.doc);
@@ -87,6 +90,8 @@ export async function prepareCapture(core: ExplorerCore, params: CaptureParams):
       let cropSource: "layer" | "canvas" = "canvas";
       const zoomBefore = source.zoomLabel();
       view = await userView(source);
+      // Comment mode lost the view in the M4 retest (2026-12-10); the note says what the page showed.
+      if (!view) viewNote = `at the start, ${mirrorState(core, source)}`;
       if (params.ref !== null) {
         const row = await tree.find(params.ref);
         if (!row) throw new OpError("NODE_NOT_FOUND", `layer ${params.ref} is no longer in the layers panel`);
@@ -134,7 +139,7 @@ export async function prepareCapture(core: ExplorerCore, params: CaptureParams):
       await source.settle(() => !toastShowing(core.doc), TOAST_TIMEOUT_MS);
       timings.add("capture.toast", performance.now() - toast);
       prepared = true;
-      return { crop, cropSource, canvas, zoom: source.zoomLabel(), view };
+      return { crop, cropSource, canvas, zoom: source.zoomLabel(), view, ...(viewNote ? { viewNote } : {}) };
     },
     // Stopped part way: the user's selection comes back here, and their view below.
     async (tree, source) => {
@@ -152,6 +157,7 @@ export async function prepareCapture(core: ExplorerCore, params: CaptureParams):
     token,
     before,
     view: value.view,
+    viewNote: value.viewNote,
     user: watchForUser(core.win, core.lock),
     timer: setTimeout(() => void core.holding(() => finishCapture(core, token)), PENDING_CAPTURE_TIMEOUT_MS),
     showOverlays,
@@ -164,7 +170,7 @@ export async function prepareCapture(core: ExplorerCore, params: CaptureParams):
  * Puts the user's selection back, and their view unless `keepView`: a snapshot reads at the
  * capture's view and puts the view back once it is done.
  */
-export async function finishCapture(core: ExplorerCore, token: string, keepView = false): Promise<{ userSelectionRestored: boolean; viewRestored: boolean; interrupted: boolean }> {
+export async function finishCapture(core: ExplorerCore, token: string, keepView = false): Promise<{ userSelectionRestored: boolean; viewRestored: boolean; viewNote?: string; interrupted: boolean }> {
   const pending = core.pendingCapture;
   if (!pending || pending.token !== token) return { userSelectionRestored: false, viewRestored: false, interrupted: false };
   core.pendingCapture = null;
@@ -183,17 +189,19 @@ export async function finishCapture(core: ExplorerCore, token: string, keepView 
       },
     );
     const viewRestored = keepView ? false : await core.putViewBack(pending.view, pending.user);
-    return { userSelectionRestored: restored, viewRestored, interrupted: false };
+    const viewNote = keepView || viewRestored ? undefined : (pending.viewNote ?? core.viewNote ?? undefined);
+    return { userSelectionRestored: restored, viewRestored, ...(viewNote ? { viewNote } : {}), interrupted: false };
   } finally {
     pending.user.dispose();
   }
 }
 
 /** Puts the user's view back after captures that kept the view zoomed, unless the user used Figma since. */
-export async function putViewBackNow(core: ExplorerCore, view: CanvasView | null): Promise<{ viewRestored: boolean }> {
+export async function putViewBackNow(core: ExplorerCore, view: CanvasView | null): Promise<{ viewRestored: boolean; viewNote?: string }> {
   const user = watchForUser(core.win, core.lock);
   try {
-    return { viewRestored: await core.putViewBack(view, user) };
+    const viewRestored = await core.putViewBack(view, user);
+    return { viewRestored, ...(!viewRestored && core.viewNote ? { viewNote: core.viewNote } : {}) };
   } finally {
     user.dispose();
   }

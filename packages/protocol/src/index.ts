@@ -541,6 +541,8 @@ export const CapturePlanSchema = z.object({
   zoom: z.string().nullable(),
   /** The user's view before the capture moved it, to put back; null without Figma's screen reader mirror. */
   view: CanvasViewSchema.nullable(),
+  /** Why view is null, from what the page showed when the capture began. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   /** Absent from extensions before 0.7.0. */
   timings: SnapshotTimingsSchema.optional(),
 });
@@ -558,6 +560,8 @@ export const CaptureResultSchema = z.object({
   userSelectionRestored: z.boolean(),
   /** The user's zoom and place on the canvas were put back after the screenshot. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   elapsedMs: z.number().nonnegative(),
 });
 export type CaptureResult = z.infer<typeof CaptureResultSchema>;
@@ -594,6 +598,8 @@ export const CaptureOutputSchema = z.object({
   zoom: z.string().nullable(),
   userSelectionRestored: z.boolean(),
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
 });
 export type CaptureOutput = z.infer<typeof CaptureOutputSchema>;
 
@@ -881,6 +887,8 @@ const SnapshotReadSchema = z.object({
   userSelectionRestored: z.boolean(),
   /** The user's zoom and place on the canvas were put back as they were before the capture. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   uiOps: z.number().int().nonnegative(),
   elapsedMs: z.number().nonnegative(),
   /** Absent from extensions before 0.7.0. */
@@ -902,6 +910,7 @@ const SnapshotTooLargeSchema = z.object({
   childrenHasMore: z.boolean(),
   userSelectionRestored: z.boolean(),
   viewRestored: z.boolean(),
+  viewNote: z.string().optional(),
   uiOps: z.number().int().nonnegative(),
   elapsedMs: z.number().nonnegative(),
 });
@@ -1001,6 +1010,8 @@ export const SnapshotOutputSchema = z.object({
   unreadableLayers: z.number().int().nonnegative(),
   /** False when this call moved the user's view in Figma and could not put it back; true from the cache, which does not move it. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   elapsedMs: z.number().nonnegative(),
 });
 export type SnapshotOutput = z.infer<typeof SnapshotOutputSchema>;

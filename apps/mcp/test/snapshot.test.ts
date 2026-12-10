@@ -186,8 +186,9 @@ describe("snapshot_layer", () => {
   });
 
   it("says whether the user's view was put back, which an answer from the file never moves", async () => {
-    const { anchor, snap } = await setup({ snapshot: () => ({ ok: true, result: { ...complete(screen), viewRestored: false } }) });
-    expect(await snap({ contextId: await anchor(), ref: "570:1" })).toMatchObject({ fromCache: false, viewRestored: false });
+    const viewNote = "at the start, the screen reader mirror places no layer: 1 boxes, 0 layers (zoom label 200%, tool Move, 0 selected)";
+    const { anchor, snap } = await setup({ snapshot: () => ({ ok: true, result: { ...complete(screen), viewRestored: false, viewNote } }) });
+    expect(await snap({ contextId: await anchor(), ref: "570:1" })).toMatchObject({ fromCache: false, viewRestored: false, viewNote });
     expect(await snap({ contextId: await anchor(), ref: "570:1" })).toMatchObject({ fromCache: true, viewRestored: true });
   });
 
