@@ -1,6 +1,6 @@
 # 讀取 Figma 留言：`list_comments`，以及側邊欄分頁的還原
 
-狀態：已實作（計畫的 M2 與 M3），只有單元測試與整條 MCP 鏈路的測試；尚未在真實 Figma 上確認（M4），預定隨 0.9.0 發布
+狀態：已實作（計畫的 M2 與 M3），有單元測試與整條 MCP 鏈路的測試；2026-12-10 在真實 Figma 上做了 M4 的部分檢查，有不相符的項目（見「M4：在真實 Figma 上的檢查」），預定隨 0.9.0 發布
 日期：2026-12-10
 依據：[讀取 Figma 留言的計畫](../plans/2026-12-10-list-comments.md)；探查結果見計畫的「探查結果」與[截圖不拍進新版的留言標記](2026-12-10-comment-pins.md)
 
@@ -47,11 +47,44 @@
 | Properties 分頁的還原 | 通過：`inspect_nodes` 失敗與 Stop 之後回到 Comments；多次要求只切換一次；原本就在 Properties 時不切換 |
 | MCP 整條鏈路（`startBridge` 與假的 extension） | 通過：正常、空面板、部分認不得、`complete: false`、`UI_NOT_READY`、`USER_INTERRUPTED`、`limit` 超過 200 時不送出；200 則長留言不超過 32 KB 並寫明截掉幾則；log 不含作者、內文與 page 名稱；`FIGLOO_CONFIG_DIR` 中沒有寫入任何檔案 |
 | 協定 | 通過：0.4.0 的 extension 遇到 0.5.0 的 server 時回 `PROTOCOL_MISMATCH` 並說要更新 extension |
-| 真實 Figma | 尚未執行，見 M4 |
+| 真實 Figma | 部分通過，見下方「M4：在真實 Figma 上的檢查」；`restored.tab` 從 Properties 開始時一律回 false，`snapshot_layer` 不切回 Comments |
+
+## M4：在真實 Figma 上的檢查
+
+2026-12-10，擁有者既有的檔案（view 權限、英文 UI、已登入），Dia，extension 0.8.2 名稱下的 0.9 建置，`PROTOCOL_VERSION` 0.5.0。只記計數、時間、布林值與「相符／不相符」。工具列的 N 以無障礙樹的 `Comment (N unread)` 讀取，按下的工具以截圖中工具列按鈕的底色判斷。
+
+| # | 檢查 | 結果 |
+|---|---|---|
+| 1 | `get_status` | 通過：protocolVersion 0.5.0、extension 已連線、分頁 READY、`limitations` 空。單獨呼叫 `get_status` 不會從閒置的 0.8 server 接手 bridge，要呼叫一個需要 Figma 的工具才接手；接手後 extension 約 60 秒才重新連上 |
+| 2 | 從 Properties 與 Move 開始，`list_comments` | 部分通過：16 則、未讀 10、`complete: true`、`unreadable` 0、`uiOps` 3、`elapsedMs` 5614；`restored` 為 tab false、tool／view／selection true（預期 tab true，不相符）。結束時側邊欄在 Properties、工具是 Move，N 前後都是 13。與面板比對：編號順序、未讀與回覆數相符；有一則的內文多了卡片底部的回覆數與圖片數兩行（「N replies · N images」），不相符。Figma 自己回到 Move 還是 Figloo 點了 Move 看不出來：鎖定期間無障礙樹讀不到側邊欄與工具列 |
+| 3 | `scope: "file"` | 部分通過：18 則（≥ 第 2 項的 16 則）、3 個 page 有留言、`complete: true`、`uiOps` 3、`elapsedMs` 5618。未讀 10，與工具列 N 13 不相符；面板的回覆合計 3 則，都在未讀的討論串上，N 很可能也算未讀的回覆，沒有確認。N 前後不變。page 過濾已確認：page 範圍少了其他 page 的 2 則 |
+| 4 | `authors: false` | 通過（有限）：作者都是「Author 1」，結果中沒有姓名；這些討論串只有一位作者，所以多位作者的編號沒有驗證 |
+| 5 | 自己開著 Comments 分頁（Comment 模式）時 `list_comments` | 通過：與第 2 項同樣 16 則、`restored` 全為 true、`uiOps` 3、`elapsedMs` 2035；之後仍在 Comments 分頁、Comment 工具按下，N 13 |
+| 6 | 開著 Comments 時 `inspect_nodes` | 通過：之後回到 Comments 分頁（`uiOps` 2、`elapsedMs` 363）；工具仍是 Comment（發現：工具沒有被換掉） |
+| 6 | 開著 Comments 時 `snapshot_layer` | 不相符：69 層、`elapsedMs` 10347，結束時在 Properties 分頁、工具是 Move，沒有切回 Comments；`viewRestored` false，縮放從 5% 變成 89%，沒有還原 |
+| 7a | 讀取中按 Esc | 沒有執行成功：兩次以 `orca computer` 在背景送出 Esc，第一次在呼叫結束後才送到（該次 `limit: 1`：1 則、`complete: false`、`truncated: true`、`uiOps` 0、`elapsedMs` 3557、`restored.tab` false），第二次在約 2.5 秒時送出，5576 ms 的呼叫照常完成，背景的合成按鍵可能沒有送到頁面 |
+| 7b | 登出的視窗 | 未執行（未經同意） |
+| 8 | 結構傾印與 fixture 比對 | 未執行：需要在 DevTools 中分段輸入，背景操作無法乾淨地完成 |
+
+所有呼叫後工具列的 N 都是 13，沒有討論串被標為已讀。
+
+### M4 發現
+
+- 從 Properties 開始的 4 次 `list_comments` 都回 `restored.tab: false`，但結束時都在 Properties。`showSidebarTab` 回傳的 `back()` 在 Comments 分頁已不是選中狀態時回 false，所以切回前 Comments 已經不是 `aria-selected="true"`，是 Figma 自己切走、還是 Comments 分頁的 `aria-selected` 不在 `role="tab"` 元素上，需要 DOM 才能判斷（第 8 項）。
+- 內文讀取把卡片底部「N replies · N images」的文字也算進內文（有回覆且有圖片的那則）。
+- 工具列的 N 不等於未讀討論串數，很可能也算未讀的回覆；計畫中「未讀數等於 N」的預期要改。
+- `snapshot_layer` 在 Comment 模式下開始時，不切回 Comments，也沒有還原畫面位置與縮放；`inspect_nodes` 則會切回。
+- 面板的無障礙樹一次顯示 17 列，file 範圍讀到 18 則，最後一則是最舊的；捲動是否確實發生、是否把討論串標為已讀（N 未變）沒有其他證據。
+
+### M4 之後仍未驗證
+
+- Figma 自己回到 Move，或 Figloo 點 Move 的哪一條路徑在真實 Figma 上發生。
+- Stop 與 Esc 的中斷與還原、登出的視窗、結構傾印與 fixture 的差異。
+- 已解決的討論串、空面板、較舊留言的日期格式、多位作者、編輯權限、其他 UI 語言。
 
 ## 沒有驗證
 
-- 全部行為都還沒有在真實 Figma 上執行過。fixture 依 2026-12-10 的無障礙樹與 DOM 筆記手寫，完整的結構傾印沒有匯出，所以卡片與文字之間的包裝元素、class 的雜湊後綴、文字節點的切分方式都是推測。
+- 以下是 M4 之前的清單；M4 確認了哪些，見「M4：在真實 Figma 上的檢查」。fixture 依 2026-12-10 的無障礙樹與 DOM 筆記手寫，完整的結構傾印沒有匯出，所以卡片與文字之間的包裝元素、class 的雜湊後綴、文字節點的切分方式都是推測。
 - 以合成的 click 切換 Comments 分頁、點工具列的工具按鈕是否有效；Properties 分頁的切換一直是這樣做的，Comments 分頁與工具按鈕沒有試過。
 - 切回原本的分頁時 Figma 是否自動回到 Move；兩種情況都有單元測試。
 - 工具列的結構：以「與 `Comment (N unread)` 按鈕同一個 `role="toolbar"`（找不到時是同一個父元素）中的 `button[aria-pressed]`」找工具，真實的工具列沒有確認過；工具列中沒有未讀數時，按鈕的標籤可能只是「Comment」。
