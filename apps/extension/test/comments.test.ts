@@ -142,6 +142,7 @@ describe("list_comments on the hand-written panel", () => {
       expect.objectContaining({ number: 28, author: "Tester C", time: "just now", replies: 0, unread: true }),
       { number: 27, page: "Page 1", author: "Tester B", time: "4 days ago", text: "Sample feedback 27", replies: 2, unread: false },
       { number: 26, page: "Page 2", author: "Tester A", time: "5 days ago", text: "Sample feedback 26", replies: 1, unread: false },
+      expect.objectContaining({ number: 25, author: "Tester C" }),
     ]);
     // The whole text, though the panel cuts it to three lines on screen.
     expect(result.threads[3]!.text).toMatch(/to the end 4$/);
@@ -162,10 +163,23 @@ describe("list_comments on the hand-written panel", () => {
     expect(result.threads[0]!.text).toBe("Sample feedback 1\n2 images in Sample feedback 2");
   });
 
+  it("keeps the numbers of a numbered list, and the spaces between words in separate inline elements", async () => {
+    // M4 retest on real Figma: a numbered list came back as bullets, and two texts each lost a space.
+    const result = await new Explorer("p", document, window).listComments(PARAMS);
+    expect(result.threads.find((thread) => thread.number === 25)!.text).toBe("Sample feedback 25 Sample link\nSample first Sample second\n1. Sample step 1\n2. Sample step 2");
+  });
+
+  it("numbers a list from its start, and does not number an item twice", async () => {
+    const body = page.panel.querySelectorAll('[class*="--body--"]')[0]!;
+    body.innerHTML = '<ol start="3"><li>Sample step 3</li><li>4. Sample step 4</li></ol>';
+    const result = await new Explorer("p", document, window).listComments(PARAMS);
+    expect(result.threads[0]!.text).toBe("3. Sample step 3\n4. Sample step 4");
+  });
+
   it("keeps the shown page's threads for scope page, and counts the others", async () => {
     const result = await new Explorer("p", document, window).listComments({ ...PARAMS, scope: "page" });
     expect(result.threads.map((thread) => thread.number)).toEqual([31, 30, 28, 27]);
-    expect(result.outOfScope).toBe(2);
+    expect(result.outOfScope).toBe(3);
   });
 
   it("returns at most limit threads and says how many it left out", async () => {
@@ -176,7 +190,7 @@ describe("list_comments on the hand-written panel", () => {
 
   it("names no author with authors false, giving placeholders that stay the same within the call", async () => {
     const result = await new Explorer("p", document, window).listComments({ ...PARAMS, authors: false });
-    expect(result.threads.map((thread) => thread.author)).toEqual(["Author 1", "Author 2", "Author 1", "Author 3", "Author 2", "Author 1"]);
+    expect(result.threads.map((thread) => thread.author)).toEqual(["Author 1", "Author 2", "Author 1", "Author 3", "Author 2", "Author 1", "Author 3"]);
     expect(JSON.stringify(result)).not.toMatch(/Tester/);
   });
 
@@ -224,7 +238,7 @@ describe("what list_comments puts back", () => {
     // M4 on real Figma: four calls ended on Properties yet reported tab false.
     const page = setUp({ commentsTabUnmarked: true });
     const result = await new Explorer("p", document, window).listComments(PARAMS);
-    expect(result.threads).toHaveLength(6);
+    expect(result.threads).toHaveLength(7);
     expect(selectedTab(page)).toBe("Properties");
     expect(result.restored.tab).toBe(true);
   });
@@ -238,7 +252,7 @@ describe("what list_comments puts back", () => {
   it("switches nothing when the Comments tab is already open, and leaves Comment mode on", async () => {
     const page = setUp({ start: "Comments", tool: "Comment" });
     const result = await new Explorer("p", document, window).listComments(PARAMS);
-    expect(result.threads).toHaveLength(6);
+    expect(result.threads).toHaveLength(7);
     expect(page.clicks).toEqual({});
     expect(selectedTab(page)).toBe("Comments");
     expect(page.pressed()).toEqual(["Comment (2 unread)"]);
@@ -299,7 +313,7 @@ describe("list_comments on a panel that draws only part of its rows", () => {
     const result = await new Explorer("p", document, window).listComments(PARAMS);
     // 600 px a view, 80% of it a scroll, 2,400 px in all: four scrolls reach the end.
     expect(scroller.scrolls()).toBe(4);
-    expect(result.threads.map((thread) => thread.number)).toEqual([31, 30, 29, 28, 27, 26, 101, 102, 103, 104]);
+    expect(result.threads.map((thread) => thread.number)).toEqual([31, 30, 29, 28, 27, 26, 25, 101, 102, 103, 104]);
     expect(result.complete).toBe(true);
     expect(page.panel.querySelector<HTMLElement>('[class*="scroller"]')!.scrollTop).toBe(0);
   });
@@ -308,7 +322,7 @@ describe("list_comments on a panel that draws only part of its rows", () => {
     const page = setUp();
     stretch(page.panel, { batches: 2, newRows: false });
     const result = await new Explorer("p", document, window).listComments(PARAMS);
-    expect(result.threads).toHaveLength(6);
+    expect(result.threads).toHaveLength(7);
     expect(result.unreadable).toBe(1);
   });
 
@@ -327,7 +341,7 @@ describe("list_comments on a panel that draws only part of its rows", () => {
     const result = await new Explorer("p", document, window).listComments({ ...PARAMS, scope: "page" });
     expect(result.complete).toBe(false);
     expect(result.threads.map((thread) => thread.number)).toEqual([31, 30, 28, 27]);
-    expect(result.outOfScope).toBe(scroller.scrolls() + 2);
+    expect(result.outOfScope).toBe(scroller.scrolls() + 3);
     expect(result.uiOps).toBeGreaterThanOrEqual(300);
   });
 });

@@ -11,7 +11,8 @@
   Rows: #31 and #30 on Page 1, #29 on Page 2, #28 on Page 1 with a long text cut short on screen, #27 on
   Page 1 with replies and images in a footer Figloo knows by its class, #26 on Page 2 with a footer it knows
   only by its words, as the thread M4 misread on real Figma (2026-12-10), and one row whose card lacks the
-  "#n · page" line, which Figloo cannot read.
+  "#n · page" line, which Figloo cannot read. #25 on Page 2 has a numbered list and words split over inline
+  elements with a space of its own between them, as two threads the M4 retest misread.
 -->
 <html lang="en">
   <body>
@@ -32,7 +33,7 @@
         <button aria-label="Sort/Filter" aria-haspopup="true"></button>
         <button aria-label="Settings" aria-haspopup="true"></button>
         <div class="comments_panel--scroller--Qw12e" style="overflow-y: auto; height: 600px">
-          <div style="position: relative; height: 1000px">
+          <div style="position: relative; height: 1200px">
             <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 0px; left: 0px; width: 100%; height: 130px">
               <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 1, Unread comment thread, 3 replies"></button>
               <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
@@ -84,7 +85,14 @@
               <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 26</p><div><img alt="" /><img alt="" /><img alt="" /></div></div>
               <div><div>1 reply</div><div>3 images</div></div>
             </div>
-            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 880px; left: 0px; width: 100%; height: 100px">
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 880px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester C, Sample feedback 25, 0 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#25 · Page 2</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester C</span><span></span><span>6 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p><span>Sample feedback 25</span> <a>Sample link</a></p><p><span>Sample first</span> <span>Sample second</span></p><ol><li>Sample step 1</li><li>Sample step <em>2</em></li></ol></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 1040px; left: 0px; width: 100%; height: 100px">
               <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample feedback 5, 2 replies"></button>
               <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span>5 days ago</span></div>
               <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 5</p></div>

@@ -48,8 +48,10 @@ export function readCommentCard(row: Element): CommentThread | null {
   const header = [...card.querySelectorAll("*")].find((el) => HEADER.test(el.textContent?.trim() ?? "") && ![...el.children].some((child) => HEADER.test(child.textContent?.trim() ?? "")));
   if (!header) return null;
   const [, number, page] = HEADER.exec(header.textContent!.trim())!;
-  // Text after the header in order, with line breaks where a block or a list item starts.
-  const pieces: { text: string; block: Element | null; item: boolean }[] = [];
+  // Text after the header in order, with line breaks where a block or a list item starts. A text
+  // node of spaces alone, as between a word and a link, is a space within its block (M4 retest).
+  const pieces: { text: string; block: Element | null; item: Element | null; spaceBefore: boolean }[] = [];
+  let spaceIn: Element | null | undefined;
   const footers = [...card.querySelectorAll("*")].filter((el) => FOOTER_CLASS.test(el.getAttribute("class") ?? ""));
   const footerText = footers.map((el) => el.textContent ?? "").join(" · ");
   const walker = card.ownerDocument.createTreeWalker(card, 0x4 | 0x1);
@@ -57,14 +59,21 @@ export function readCommentCard(row: Element): CommentThread | null {
     if (header.contains(node) || !(header.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
     if (footers.some((footer) => footer.contains(node))) continue;
     if (node.nodeType === 1) {
-      if ((node as Element).tagName === "BR") pieces.push({ text: "\n", block: null, item: false });
+      if ((node as Element).tagName === "BR") {
+        pieces.push({ text: "\n", block: null, item: null, spaceBefore: false });
+        spaceIn = undefined;
+      }
       continue;
     }
     const text = node.nodeValue ?? "";
-    if (!text.trim()) continue;
     const block = node.parentElement?.closest("p, li, div, blockquote, pre, h1, h2, h3, h4") ?? null;
-    const li = block?.closest("li");
-    pieces.push({ text, block, item: li !== null && li !== undefined && card.contains(li) });
+    if (!text.trim()) {
+      spaceIn = block;
+      continue;
+    }
+    const li = block?.closest("li") ?? null;
+    pieces.push({ text, block, item: li && card.contains(li) ? li : null, spaceBefore: spaceIn !== undefined && spaceIn === block });
+    spaceIn = undefined;
   }
   const author = pieces.shift()?.text.trim();
   const timeAt = pieces.findIndex((piece) => TIME.test(piece.text.trim()));
@@ -77,6 +86,7 @@ export function readCommentCard(row: Element): CommentThread | null {
   const repliesText = REPLIES.exec([footerText, ...trailing].join(" · "));
   let text = "";
   let block: Element | null | undefined;
+  let item: Element | null = null;
   for (const piece of body) {
     if (piece.text === "\n") {
       text += "\n";
@@ -84,7 +94,9 @@ export function readCommentCard(row: Element): CommentThread | null {
       continue;
     }
     if (block !== undefined && piece.block !== block && !text.endsWith("\n")) text += "\n";
-    if (piece.item && piece.block !== block) text += "• ";
+    else if (piece.spaceBefore && piece.block === block && !/\s$/.test(text)) text += " ";
+    if (piece.item && piece.item !== item) text += listMarker(piece.item, piece.text);
+    item = piece.item;
     text += piece.text;
     block = piece.block;
   }
@@ -101,6 +113,15 @@ export function readCommentCard(row: Element): CommentThread | null {
     replies: Number(replies),
     unread: label.includes(UNREAD_MARK),
   };
+}
+
+/** "1. " for an item of a numbered list, from its place and the list's start; "• " otherwise; nothing when the item's text carries its own number. */
+function listMarker(item: Element, text: string): string {
+  const list = item.parentElement;
+  if (list?.tagName !== "OL") return "• ";
+  if (/^\s*\d+[.)]\s/.test(text)) return "";
+  const start = Number(list.getAttribute("start") ?? "1");
+  return `${(Number.isFinite(start) ? start : 1) + [...list.children].filter((el) => el.tagName === "LI").indexOf(item)}. `;
 }
 
 /** The N of the toolbar's "Comment (N unread)", for the whole file, unread replies included; null when the toolbar shows none. */
