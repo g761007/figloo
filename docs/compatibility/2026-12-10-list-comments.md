@@ -1,6 +1,6 @@
 # 讀取 Figma 留言：`list_comments`，以及側邊欄分頁的還原
 
-狀態：已實作（計畫的 M2 與 M3），有單元測試與整條 MCP 鏈路的測試；2026-12-10 在真實 Figma 上做了 M4 的部分檢查，有不相符的項目（見「M4：在真實 Figma 上的檢查」），已依「M4 之後的修正」修改，修正後尚未在真實 Figma 上重新確認；預定隨 0.9.0 發布
+狀態：已實作（計畫的 M2 與 M3），有單元測試與整條 MCP 鏈路的測試；2026-12-10 在真實 Figma 上做了 M4 的部分檢查，有不相符的項目（見「M4：在真實 Figma 上的檢查」），已依「M4 之後的修正」修改；修正後在真實 Figma 上重測，分頁、工具、底部文字與未讀數通過，Comment 模式下的畫面還原仍不相符（見「M4 修正後的重測」）；預定隨 0.9.0 發布
 日期：2026-12-10
 依據：[讀取 Figma 留言的計畫](../plans/2026-12-10-list-comments.md)；探查結果見計畫的「探查結果」與[截圖不拍進新版的留言標記](2026-12-10-comment-pins.md)
 
@@ -94,6 +94,30 @@ M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
 4. `snapshot_layer` 在 Comment 模式下開始時停在 Properties 與 Move，畫面沒有還原：
    - 分頁與工具：截圖準備時按的 Esc 會讓 Figma 離開 Comment 模式、換到 Move 與 Properties 分頁，之後 `showPropertiesTab` 看到已在 Properties，記下的「原本的分頁」就是 Properties，所以沒有切回。`inspect_nodes` 不按 Esc，所以切得回去。改為上面的範圍：記下的是工具呼叫開始時的 Comments 與 Comment，結束時點回。
    - 畫面：沒有確定原因。`viewRestored` 為 false 時，最可能的是截圖準備開始時讀不到使用者的畫面（`userView` 回 null：mirror 沒有放出圖層，或 1.5 秒內沒有跟上縮放），沒有畫面就無法還原；Comment 模式下 mirror 是否放出圖層沒有確認。改為在讀畫面之前先離開 Comment 模式，如果原因是 Comment 模式，這就修好了；如果不是，`viewRestored` 仍會是 false，照舊明白回報，不假裝已還原。要在真實 Figma 上重測才知道。
+
+## M4 修正後的重測，2026-12-10
+
+同一個檔案與環境（view 權限、英文 UI、已登入、Dia），分支 5d83d3a 的建置，`PROTOCOL_VERSION` 0.5.0。bridge 由另一個閒置的 Figloo server（0.8.1）持有，第一次呼叫需要 Figma 的工具時接手，extension 約 30 秒後重新連上。分頁、縮放與工具以 `orca computer` 讀無障礙樹與截圖判斷，起始狀態以點側邊欄分頁與 Figma 的縮放選單設定；縮放選單的數值欄沒有輸入。所有呼叫前後工具列的 N 都是 13。登入版 canary 未執行（由擁有者另行決定）。
+
+| # | 檢查 | 結果 |
+|---|---|---|
+| 1 | 從 Properties 與 Move 開始，`list_comments` | 通過：16 則、未讀 10、`complete: true`、`unreadable` 0、`uiOps` 3、`restored` 全為 true；結束時在 Properties、工具是 Move、縮放不變。`elapsedMs` 4499，比 M4 的 5614 少，但沒有接近從 Comments 開始時的約 2 秒（預期不相符） |
+| 1 | 同上，`scope: "file"` | 通過：18 則、未讀 10、`complete: true`、`restored` 全為 true、`elapsedMs` 4459；結束狀態同上 |
+| 2 | 與面板比對 | 部分通過：M4 那則有回覆與圖片的討論串，內文不再含底部兩行，回覆數相符（面板的底部是「N replies」「·」「N images」三個文字節點）。面板的無障礙樹顯示 18 則中的 17 則；17 則的編號、順序、未讀與回覆數都相符。內文：14 則相符；1 則是編號清單，面板的項目符號是「1.」「2.」，結果是「• 」，不相符；2 則只差空白（一則在內文與連結之間少一個空格，一則在兩句之間少一個空格，面板的無障礙文字是否在換行處補空格沒有確認）。未顯示的 1 則沒有比對 |
+| 3 | `scope: "file"` 的未讀數 | 通過：未讀討論串 10 ≤ N 13，讀取前後 N 都是 13 |
+| 4 | 從 Comments 與 Comment 開始，`snapshot_layer`（`refresh: true`） | 分頁與工具通過：結束時在 Comments、Comment 工具按下。畫面不相符：起始以縮放選單設為 200%，`viewRestored` false，結束時 89%（第一次呼叫沒有加 `refresh`，回傳的是快取，沒有讀 Figma，不計） |
+| 4 | 從 Comments 與 Comment 開始，`capture` | 分頁與工具通過；畫面不相符：起始 89%，`viewRestored` false，結束時 67%（擷取時的縮放）。這次起始畫面上有圖層，所以 200% 時畫面是空白區域不是唯一原因 |
+| 4 | 從 Comments 與 Comment 開始，`inspect_nodes` | 通過：結束時在 Comments、Comment 工具按下，`uiOps` 4，縮放不變 |
+| 4 | 從 Comments 與 Comment 開始，`export_asset`（SVG，不存檔） | 通過：結束時在 Comments、Comment 工具按下，縮放不變 |
+| 4 | `survey_thumbnails` | 未執行（選擇性；需要先 survey 整頁） |
+| 5 | 從 Properties 與 Move 開始，`snapshot_layer`、`capture`、`inspect_nodes` | 通過：起始 67%，三次都沒有多出分頁或工具的變化；`snapshot_layer` 與 `capture` 的 `viewRestored` 都是 true，縮放回到 67%，截圖中畫面位置相同 |
+
+### 重測後仍未解決
+
+- Comment 模式下開始時畫面不還原：分頁與工具已還原，但 `snapshot_layer` 與 `capture` 的 `viewRestored` 仍是 false，從 Properties 與 Move 開始時則是 true。所以和 Comment 模式有關，在讀畫面之前先點 Move 沒有解決；可能是點 Move 之後 mirror 還沒有跟上，或讀畫面的時間點在點 Move 之前，需要看 mirror 的狀態才知道。
+- 編號清單的項目符號讀成「• 」。
+- 從 Properties 開始時 `list_comments` 約 4.5 秒，比從 Comments 開始時慢約 2.5 秒，原因沒有確認。
+- 面板中未顯示的那則、`survey_thumbnails`、Stop 與 Esc、登出的視窗、結構傾印，仍未驗證。
 
 ## 沒有驗證
 
