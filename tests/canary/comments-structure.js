@@ -14,6 +14,10 @@
 // comment pins on the canvas inside <clustered-pins> and its shadow root, the older pin container, and the
 // toolbar's "Comment (N unread)". apps/extension/test/comments-structure.test.ts checks that planted
 // strings never reach the output.
+//
+// The output stays small by default: of the panel it gives the first two cards in full and the elements
+// between the panel and the first card, not the whole panel tree, which came to about 157 kB for 17 rows
+// on 2026-12-10, too much for DevTools to copy. For the whole tree, run `figlooDumpPanel = true` first.
 (() => {
   const doc = document;
   const view = doc.defaultView;
@@ -21,6 +25,9 @@
   const MAX_DEPTH = 60;
   /** Rows, pins, and other runs of alike siblings: how many to show in full before only counting. */
   const ALIKE_SHOWN = 4;
+  /** Cards of the panel given in full when the whole panel tree is left out. */
+  const CARDS_SHOWN = 2;
+  const FULL_PANEL = view.figlooDumpPanel === true;
   /** Attributes whose values are fixed by Figma's code, kept when they look like a short token. */
   const TOKEN_ATTRS = new Set([
     "role", "data-testid", "aria-hidden", "aria-selected", "aria-expanded", "aria-pressed", "aria-checked",
@@ -208,8 +215,26 @@
     return out;
   });
 
+  /** The elements from the panel down to `el`, each without its children. */
+  function path(el, top) {
+    const out = [];
+    for (let at = el.parentElement; at && at !== top; at = at.parentElement) {
+      const shallow = { tag: at.tagName.toLowerCase() };
+      const classes = [...at.classList].map(className);
+      if (classes.length) shallow.class = classes.join(" ");
+      const a = attrs(at);
+      if (Object.keys(a).length) shallow.attrs = a;
+      shallow.rect = rect(at);
+      shallow.childElements = at.children.length;
+      out.unshift(shallow);
+    }
+    return out;
+  }
+  const cardOf = (row) => row.closest('[class*="cardRoot"]') ?? row;
+
   const result = {
-    dump: "figloo comments-structure 1",
+    dump: "figloo comments-structure 2",
+    fullPanel: FULL_PANEL,
     uiLanguage: doc.documentElement.lang || null,
     counts: {
       toolbarUnread: unreadLabel ? Number(unreadLabel[1]) : null,
@@ -231,12 +256,14 @@
       oldPinContainerChildren: outer.map((el) => el.children.length),
     },
     rows: rows.map((row, i) => ({ label: rowLabels[i], texts: rowTexts[i], rect: rect(row) })),
-    panel: panel ? dump(panel, 0) : null,
+    panel: panel && FULL_PANEL ? dump(panel, 0) : null,
+    panelToFirstCard: panel && rows.length ? path(cardOf(rows[0]), panel) : null,
+    cards: rows.slice(0, CARDS_SHOWN).map((row) => dump(cardOf(row), 0)),
     pins: pinHosts.map((host) => dump(host, 0)),
     oldPinContainers: outer.map((el) => dump(el, 0)),
     commentsOnCanvas: all(doc, '[aria-label="Comments on canvas"]').map((el) => dump(el, 0)),
   };
   result.cut = cut;
   console.log(JSON.stringify(result, null, 1));
-  return `figloo comments-structure: ${rows.length} rows, ${pins.length} pins${cut ? ", cut short" : ""}. Read the JSON above before sharing it.`;
+  return `figloo comments-structure: ${rows.length} rows, ${pins.length} pins${cut ? ", cut short" : ""}${FULL_PANEL ? ", whole panel tree" : ""}. Read the JSON above before sharing it.`;
 })();
