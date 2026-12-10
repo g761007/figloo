@@ -1,6 +1,6 @@
 # 讀取 Figma 留言：`list_comments`，以及側邊欄分頁的還原
 
-狀態：已實作（計畫的 M2 與 M3），有單元測試與整條 MCP 鏈路的測試；2026-12-10 在真實 Figma 上做了 M4 的部分檢查，有不相符的項目（見「M4：在真實 Figma 上的檢查」），預定隨 0.9.0 發布
+狀態：已實作（計畫的 M2 與 M3），有單元測試與整條 MCP 鏈路的測試；2026-12-10 在真實 Figma 上做了 M4 的部分檢查，有不相符的項目（見「M4：在真實 Figma 上的檢查」），已依「M4 之後的修正」修改，修正後尚未在真實 Figma 上重新確認；預定隨 0.9.0 發布
 日期：2026-12-10
 依據：[讀取 Figma 留言的計畫](../plans/2026-12-10-list-comments.md)；探查結果見計畫的「探查結果」與[截圖不拍進新版的留言標記](2026-12-10-comment-pins.md)
 
@@ -10,19 +10,21 @@
 
 - `list_comments` 是新的 bridge 操作，在 `apps/extension/src/adapter/comments-ops.ts`，以 `locked()` 執行，期間 Figma 被鎖住。
 - 讀取前記下：右側邊欄選中的分頁、工具列中按下的工具（與 `Comment (N unread)` 按鈕在同一個工具列的 `button[aria-pressed]`）、工具列的未讀數 N、mirror 給的畫面位置，以及使用者的選取（有選取時才讀，沒有選取時不花 UI 操作）。
-- 以一般化的 `showSidebarTab("Comments")` 切到 Comments 分頁，等 `[aria-label="Comments panel"]` 出現（最多 3 秒），再等列出現（最多 1.5 秒）。
-- 每列以 `button[data-card-main-action]` 找到，往上找 class 含 `comments_row_presentation--cardRoot` 的卡片，從卡片的文字依序讀出：`#n · page`、作者、相對時間（也接受「Nov 12」這類日期）、內文、最後一個符合 `N reply|replies` 的文字。內文取 DOM 的全文，不是畫面上截斷的文字；段落與項目清單各自一行，清單項目前加「• 」。未讀看 `aria-label` 有沒有「Unread comment thread」，回覆數以 `aria-label` 結尾的 `N reply|replies` 為準。以 `#n` 去重。
+- 以一般化的 `showSidebarTab("Comments")` 切到 Comments 分頁，等分頁標為選中或 `[aria-label="Comments panel"]` 出現，再等面板（最多 3 秒）與列（最多 1.5 秒）。
+- 每列以 `button[data-card-main-action]` 找到，往上找 class 含 `comments_row_presentation--cardRoot` 的卡片，從卡片的文字依序讀出：`#n · page`、作者、相對時間（也接受「Nov 12」這類日期）、內文。卡片底部的「N replies · N images」不算內文：先以 class（`--footer--`、`--replies--`、`--attachments--` 這類）認出底部的元素，認不出時才以英文字樣從卡片最後往前去掉，同一個區塊中最後幾行是這些字樣時也去掉（M4 之後的修正）。內文取 DOM 的全文，不是畫面上截斷的文字；段落與項目清單各自一行，清單項目前加「• 」。未讀看 `aria-label` 有沒有「Unread comment thread」，回覆數以 `aria-label` 結尾的 `N reply|replies` 為準。以 `#n` 去重。
 - `aria-label` 不是「Select comment by …」開頭，或卡片中找不到 `#n · page` 與時間的列，計入 `unreadable`；全部列都讀不到時回 `UI_NOT_READY`，說明只支援英文 UI。面板出現但沒有列時回傳 0 個討論串。
 - 面板中有可捲動、還有沒顯示的列的元素時，每次捲動畫面高度的 80%，等新列出現（最多 1 秒），直到捲到底、`scope` 內的討論串超過 `limit`，或用完 15 秒或 300 次 UI 操作；後兩種回傳已讀到的部分與 `complete: false`。結束後捲回原位。
 - `authors: false` 在 extension 中就把姓名換成「Author 1」「Author 2」，所以姓名不經過 bridge。
-- 還原：讀完、出錯或 Stop 之後，都在 `finally` 中先切回原本的分頁，再處理工具：Figma 已自己離開 Comment 模式、原本就是 Comment 模式、或工具列認不出來時不動；否則點原本按下的工具按鈕。使用者在讀取中自己離開了 Comments 分頁時不切回，`restored.tab` 為 false。畫面位置有改變且有 mirror 時才 `putViewBack`；選取數量改變時才 `restoreSelection`。
+- 還原：讀完、出錯或 Stop 之後，都在 `finally` 中先點回原本的工具，再看分頁：Figma 跟著換回原本的分頁就不點，否則點原本的分頁。`restored.tab` 與 `restored.tool` 以最後側邊欄選中的分頁與工具列按下的工具判斷，不以點了什麼判斷（M4 之後的修正）。畫面位置有改變且有 mirror 時才 `putViewBack`；選取數量改變時才 `restoreSelection`。
 - 不點開討論串、不點標記、不在搜尋框輸入、不改 Sort/Filter 與 Settings、不按鍵盤快捷鍵。
 
-### 側邊欄分頁的還原
+### 側邊欄分頁與工具的還原
 
-- `showPropertiesTab` 改由 `showSidebarTab("Properties")` 實作，第一次切換時記下使用者原本的分頁。
-- `inspect_nodes`、`get_visual_neighbors`、`snapshot_layer` 的讀取、`survey_frames` 包在 `restoringSidebarTab` 中，操作結束時（包括出錯與 Stop）切回一次；同一個操作內多次要求 Properties 只切換一次。
-- 匯出分兩步，切回放在 `finishExport` 的結尾（含 30 秒後自動結束的情況），`prepareExport` 失敗時也切回。前一次沒結束的匯出改為在切到 Properties 之前先結束，免得它把剛切好的分頁切回去。
+M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
+
+- 一次工具呼叫是一個範圍，開始時記下側邊欄選中的分頁與工具列按下的工具，結束時（包括出錯與 Stop）先點回工具、再點回分頁，最後以畫面上的狀態判斷是否還原。範圍可以巢狀，只有最外層結束時還原。
+- 由 service worker 分多步完成的工具（`capture`、`snapshot_layer`、`survey_thumbnails`、`export_asset`）以 service worker 的鎖為範圍：鎖開始時記下，鎖解除時還原，所以中間的步驟不會來回切換。單步的工具（`inspect_nodes`、`get_visual_neighbors`、`survey_frames`）以操作本身為範圍。鎖沒有解除、租期已過的範圍，下一次開始時捨棄。
+- 會選取圖層或移動畫面的步驟（截圖的準備、快照的讀取、`inspect_nodes`、`get_visual_neighbors`、`survey_frames`、匯出的準備），在 Comment 模式下開始時先點 Move 離開 Comment 模式，結束時再點回 Comment 工具與 Comments 分頁。
 
 ### 協定與 MCP
 
@@ -81,6 +83,17 @@
 - Figma 自己回到 Move，或 Figloo 點 Move 的哪一條路徑在真實 Figma 上發生。
 - Stop 與 Esc 的中斷與還原、登出的視窗、結構傾印與 fixture 的差異。
 - 已解決的討論串、空面板、較舊留言的日期格式、多位作者、編輯權限、其他 UI 語言。
+
+## M4 之後的修正，2026-12-10
+
+依擁有者的指示修正 M4 的 1、2、4 項，3 改為「工具列也算回覆」。以下都只有單元測試，還沒有在真實 Figma 上重新確認。
+
+1. `restored.tab` 從 Properties 開始時一律回 false：原本的 `back()` 在 Comments 分頁不是選中狀態時就不切回、回 false。M4 的耗時（從 Properties 開始約 5.6 秒，從 Comments 開始約 2.0 秒）也符合切到 Comments 後等它標為選中、等滿 1.5 秒的情形，所以 Comments 分頁很可能在面板出現後仍沒有標為選中，沒有以 DOM 確認。改為：切到 Comments 時面板出現就算切好；還原時不看 Comments 是否選中，直接點回原本的工具與分頁，`restored` 以最後的狀態判斷。單元測試涵蓋 Comments 不標選中時仍回 true，以及點原本的分頁沒有反應時回 false。
+2. 內文多了「N replies · N images」：原本只去掉最後一個符合 `N reply|replies` 的文字，圖片數在最後時兩行都留下。改為先以 class 認出底部，再以字樣從尾端去掉（見上方「做法」）。fixture 加上兩張卡片：底部有 class 的「2 replies · 2 images」，以及沒有 class、分成兩個區塊的「1 reply」「3 images」，後者是 M4 那則的形狀。真實的底部 class 不知道，`--footer--` 這類名稱是推測，真實 Figma 上可能走字樣的路徑。
+3. 工具列的 N 也算未讀的回覆：`list_comments` 的未讀數是討論串數，可能小於 N。工具說明寫明這一點；計畫與登入版 canary 的預期改為「未讀討論串數不超過 N，讀取前後 N 不變」。
+4. `snapshot_layer` 在 Comment 模式下開始時停在 Properties 與 Move，畫面沒有還原：
+   - 分頁與工具：截圖準備時按的 Esc 會讓 Figma 離開 Comment 模式、換到 Move 與 Properties 分頁，之後 `showPropertiesTab` 看到已在 Properties，記下的「原本的分頁」就是 Properties，所以沒有切回。`inspect_nodes` 不按 Esc，所以切得回去。改為上面的範圍：記下的是工具呼叫開始時的 Comments 與 Comment，結束時點回。
+   - 畫面：沒有確定原因。`viewRestored` 為 false 時，最可能的是截圖準備開始時讀不到使用者的畫面（`userView` 回 null：mirror 沒有放出圖層，或 1.5 秒內沒有跟上縮放），沒有畫面就無法還原；Comment 模式下 mirror 是否放出圖層沒有確認。改為在讀畫面之前先離開 Comment 模式，如果原因是 Comment 模式，這就修好了；如果不是，`viewRestored` 仍會是 false，照舊明白回報，不假裝已還原。要在真實 Figma 上重測才知道。
 
 ## 沒有驗證
 

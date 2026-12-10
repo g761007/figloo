@@ -103,7 +103,7 @@ export function readCommentCard(row: Element): CommentThread | null {
   };
 }
 
-/** The N of the toolbar's "Comment (N unread)", for the whole file; null when the toolbar shows none. */
+/** The N of the toolbar's "Comment (N unread)", for the whole file, unread replies included; null when the toolbar shows none. */
 export function toolbarUnread(doc: Document): number | null {
   for (const el of doc.querySelectorAll("[aria-label]")) {
     const match = TOOLBAR_UNREAD.exec(el.getAttribute("aria-label") ?? "");

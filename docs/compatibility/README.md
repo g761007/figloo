@@ -65,7 +65,7 @@
 12. Figma 不匯出隱藏圖層，也不匯出位在隱藏群組中的圖層，親手按 Export 也沒有反應。`export_asset` 會回報 `LAYER_HIDDEN`，`export_assets` 從快照匯出時會跳過它們。圖層面板以灰色標示隱藏圖層，instance 與其中的圖層則以最暗的紫色標示。
 13. 截圖時會隱藏協作者的游標、底部工具列與檢視權限橫幅、留言標記與提示框；別人的選取框是 Figma 畫在畫布上的，仍會出現在截圖中。
 14. `list_comments` 不讀回覆內容、已解決的討論串，也不知道留言在哪個 frame 或圖層；是否包含已解決的討論串無法確認。讀取時會切到 Comments 分頁，Figma 因此進入 Comment 模式，結束後切回原本的分頁與工具；還原不了的項目寫在 `restored`。
-15. 讀屬性面板的工具（`inspect_nodes`、`get_visual_neighbors`、`snapshot_layer`、`survey_frames`、匯出）在 0.9.0 起結束時切回使用者原本的側邊欄分頁，以前會停在 Properties。
+15. 會切換側邊欄分頁或工具的工具（`inspect_nodes`、`get_visual_neighbors`、`capture`、`snapshot_layer`、`survey_frames`、`survey_thumbnails`、匯出）在 0.9.0 起結束時切回使用者原本的分頁與工具；在 Comment 模式下開始時，先切到 Move，結束時再回到 Comment 模式與 Comments 分頁。以前會停在 Properties 與 Move。
 
 ## 各階段驗證紀錄
 

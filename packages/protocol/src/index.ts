@@ -1311,7 +1311,10 @@ export const ListCommentsResultSchema = z.object({
   unreadable: z.number().int().nonnegative(),
   /** Whether resolved threads may be among them; Figloo has not been able to check, so "unknown". */
   resolvedIncluded: z.union([z.literal(false), z.literal("unknown")]),
-  /** The N of the toolbar's "Comment (N unread)", for the whole file, before reading; null when not shown. */
+  /**
+   * The N of the toolbar's "Comment (N unread)", for the whole file, before reading; null when not shown.
+   * It counts unread replies too (M4, 2026-12-10), so it can be more than the unread threads.
+   */
   toolbarUnread: z.number().int().nonnegative().nullable(),
   restored: CommentsRestoredSchema,
   uiOps: z.number().int().nonnegative(),
