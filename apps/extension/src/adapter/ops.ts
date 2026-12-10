@@ -14,7 +14,8 @@ export { OpError } from "./operation.js";
  * Runs exploration requests inside one Figma page and remembers what it read about layers. Every
  * operation that clicks, scrolls, or presses keys in Figma runs with the page locked; the steps
  * that put things back run even after Stop. Reading the pages list changes nothing and stays open.
- * Operations that switch the right sidebar to Properties switch back to the user's tab when they end.
+ * Operations that change the sidebar tab or the tool put them back when they end; for a tool call of
+ * several steps, the service worker's lock spans them, and the tab and tool go back when it ends.
  */
 export class Explorer extends ExplorerCore {
   getAnchor() {
@@ -34,15 +35,15 @@ export class Explorer extends ExplorerCore {
   }
 
   inspectNodes(params: InspectParams) {
-    return this.locked(() => this.restoringSidebarTab(() => inspectNodes(this, params)));
+    return this.locked(() => this.keepingUi(() => inspectNodes(this, params), true));
   }
 
   visualNeighbors(params: VisualNeighborsParams) {
-    return this.locked(() => this.restoringSidebarTab(() => visualNeighbors(this, params)));
+    return this.locked(() => this.keepingUi(() => visualNeighbors(this, params), true));
   }
 
   prepareCapture(params: CaptureParams) {
-    return this.locked(() => prepareCapture(this, params));
+    return this.locked(() => this.keepingUi(() => prepareCapture(this, params), true));
   }
 
   finishCapture(token: string, keepView = false) {
@@ -55,11 +56,11 @@ export class Explorer extends ExplorerCore {
 
   /** Follows a capture that kept the view zoomed, so after Stop it still runs to put the view back. */
   readSubtree(params: ReadSubtreeParams) {
-    return this.holding(() => this.restoringSidebarTab(() => readSubtree(this, params)));
+    return this.holding(() => this.keepingUi(() => readSubtree(this, params), true));
   }
 
   surveyFrames(params: SurveyParams) {
-    return this.locked(() => this.restoringSidebarTab(() => surveyFrames(this, params)));
+    return this.locked(() => this.keepingUi(() => surveyFrames(this, params), true));
   }
 
   /** Opens the Comments tab and puts back the tab, the tool, the view, and the selection, Stop or not. */
@@ -68,7 +69,7 @@ export class Explorer extends ExplorerCore {
   }
 
   prepareExport(params: ExportParams) {
-    return this.locked(() => prepareExport(this, params));
+    return this.locked(() => this.keepingUi(() => prepareExport(this, params), true));
   }
 
   finishExport(token: string, expected: number, waitMs: number) {

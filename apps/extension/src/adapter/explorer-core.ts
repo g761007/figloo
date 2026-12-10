@@ -3,12 +3,13 @@ import { MAX_ANCHORS } from "@figloo/protocol";
 import { parseFigmaUrl } from "../figma-url.js";
 import { parseSelectedCount } from "../probe.js";
 import { UI_ANCHORS } from "./anchors.js";
-import { DomRowSource, synthesizeClick } from "./dom-source.js";
+import { DomRowSource } from "./dom-source.js";
 import { inspectionHeader, inspectionRoot, inspectionSignature, showsDesignPanel } from "./inspect.js";
 import { DEFAULT_LIMITS, MAX_NAME_LENGTH, OpError, STOPPED_MESSAGE, normalized, sleep, translate, watchForUser, type RunLimits, type UserSelection, type UserWatch } from "./operation.js";
 import { ReadingOverlay } from "./overlay.js";
 import { layersPanel, type Row } from "./row.js";
 import { LayerTree, StopExploration, type IndexEntry, type Page } from "./tree.js";
+import { clickTab, leaveCommentMode, readUiState, restoreUiState, type UiState } from "./ui-state.js";
 import { restoreView } from "./view.js";
 import type { PendingCapture } from "./capture-ops.js";
 import type { PendingExport } from "./export-ops.js";
@@ -119,70 +120,60 @@ export class ExplorerCore {
   }
 
   /**
-   * Switches the right sidebar to the tab named `name` and returns how to switch back to the tab the
-   * user had, which does nothing when that was already `name`, or when the user has since left `name`.
-   * Null when the sidebar has no such tab. `holds` names what the tab shows, for the error messages.
+   * Switches the right sidebar to the tab named `name`; false when the sidebar has no such tab. It
+   * waits until the tab is selected or `shown` holds. `holds` names what the tab shows, for the errors.
+   * Putting the user's tab back is up to keepingUi.
    */
-  async showSidebarTab(name: string, holds: string): Promise<(() => Promise<boolean>) | null> {
-    const sidebar = inspectionRoot(this.doc);
-    if (!sidebar) {
+  async showSidebarTab(name: string, holds: string, shown?: () => boolean): Promise<boolean> {
+    if (!inspectionRoot(this.doc)) {
       const guest = this.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
       throw new OpError("UI_NOT_READY", guest ? `Figma is not showing ${holds}; guest sessions have none, so sign in to Figma` : `Figloo cannot find Figma's right sidebar, which holds ${holds}; Figma may have changed its UI`);
     }
-    const tabs = () => [...(inspectionRoot(this.doc)?.querySelectorAll('[role="tab"]') ?? [])];
-    const label = (el: Element) => el.textContent?.trim() ?? "";
-    const selected = (el: Element | undefined) => el?.getAttribute("aria-selected") === "true";
-    const target = () => tabs().find((el) => label(el).includes(name));
-    const tab = target();
-    if (!tab) return null;
-    const all = tabs();
-    const previous = all.find((el) => selected(el));
-    if (selected(tab)) return async () => true;
-    const previousLabel = previous ? label(previous) : null;
-    const previousIndex = previous ? all.indexOf(previous) : -1;
-    await this.clickTab(tab);
-    return async () => {
-      // Figma may draw the tabs anew, so they are found again; a user who left the tab chose where to be.
-      if (previousLabel === null || !selected(target())) return previousLabel === null;
-      const now = tabs();
-      const back = now.find((el) => label(el) === previousLabel) ?? now[previousIndex];
-      if (!back) return false;
-      await this.clickTab(back);
-      return selected(back);
-    };
+    return clickTab(this.doc, name, shown);
   }
 
-  private async clickTab(tab: Element): Promise<void> {
-    synthesizeClick(tab);
-    for (let i = 0; i < 30 && tab.getAttribute("aria-selected") !== "true"; i += 1) await sleep(50);
+  /** The inspection panel lives in the Properties tab of the right sidebar, which guests do not have. */
+  async showPropertiesTab(): Promise<void> {
+    await this.showSidebarTab("Properties", "the inspection panel");
+  }
+
+  /** The sidebar tab and tool the user had when the outermost span that changes them began. */
+  private ui: { depth: number; before: UiState; expiresAt: number } | null = null;
+
+  /**
+   * Begins, or joins, a span after which the user's sidebar tab and tool are put back. The service
+   * worker's lock begins one for all the steps of a tool call; a span whose lease ran out without
+   * ending, such as when the service worker went away, gives way to the next.
+   */
+  beginUi(leaseMs = Number.POSITIVE_INFINITY): void {
+    if (this.ui && this.ui.expiresAt < Date.now()) this.ui = null;
+    this.ui ??= { depth: 0, before: readUiState(this.doc), expiresAt: Date.now() + leaseMs };
+    this.ui.depth += 1;
+  }
+
+  /** Ends a span; the outermost one puts the tab and tool back and says which are back, the others return null. */
+  async endUi(): Promise<{ tab: boolean; tool: boolean } | null> {
+    const ui = this.ui;
+    if (!ui) return null;
+    ui.depth -= 1;
+    if (ui.depth > 0) return null;
+    this.ui = null;
+    return restoreUiState(this.doc, ui.before).catch(() => ({ tab: false, tool: false }));
   }
 
   /**
-   * The inspection panel lives in the Properties tab of the right sidebar, which guests do not have.
-   * The first switch in an operation remembers the user's tab, which restoringSidebarTab goes back to.
+   * Runs an operation that may change the sidebar tab or the tool, and puts them back once it ends,
+   * Stop or not. With `leavesCommentMode`, it starts by leaving Comment mode, for operations that
+   * select layers or move the view.
    */
-  async showPropertiesTab(): Promise<void> {
-    const back = await this.showSidebarTab("Properties", "the inspection panel");
-    if (back && !this.sidebarTabBack) this.sidebarTabBack = back;
-  }
-
-  /** Where showPropertiesTab found the user, until the operation ends. */
-  private sidebarTabBack: (() => Promise<boolean>) | null = null;
-
-  /** Runs an operation that may switch to the Properties tab, and switches back to the user's tab once it ends, Stop or not. */
-  async restoringSidebarTab<T>(work: () => Promise<T>): Promise<T> {
+  async keepingUi<T>(work: () => Promise<T>, leavesCommentMode = false): Promise<T> {
+    this.beginUi();
     try {
+      if (leavesCommentMode) await leaveCommentMode(this.doc);
       return await work();
     } finally {
-      await this.restoreSidebarTab();
+      await this.endUi();
     }
-  }
-
-  /** Switches back to the tab showPropertiesTab found the user on; best effort. */
-  async restoreSidebarTab(): Promise<void> {
-    const back = this.sidebarTabBack;
-    this.sidebarTabBack = null;
-    await back?.().catch(() => false);
   }
 
   /** The Properties tab for operations that read the inspection panel, which editors do not get. */

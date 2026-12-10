@@ -8,8 +8,10 @@
   were observed. The state shown is the Comments tab open; the tests start from the Properties tab.
   Every text and label must use the placeholder vocabulary that apps/extension/test/comments.test.ts checks.
 
-  Rows: #31 and #30 on Page 1, #29 on Page 2, #28 on Page 1 with a long text cut short on screen, and one
-  row whose card lacks the "#n · page" line, which Figloo cannot read.
+  Rows: #31 and #30 on Page 1, #29 on Page 2, #28 on Page 1 with a long text cut short on screen, #27 on
+  Page 1 with replies and images in a footer Figloo knows by its class, #26 on Page 2 with a footer it knows
+  only by its words, as the thread M4 misread on real Figma (2026-12-10), and one row whose card lacks the
+  "#n · page" line, which Figloo cannot read.
 -->
 <html lang="en">
   <body>
@@ -30,7 +32,7 @@
         <button aria-label="Sort/Filter" aria-haspopup="true"></button>
         <button aria-label="Settings" aria-haspopup="true"></button>
         <div class="comments_panel--scroller--Qw12e" style="overflow-y: auto; height: 600px">
-          <div style="position: relative; height: 700px">
+          <div style="position: relative; height: 1000px">
             <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 0px; left: 0px; width: 100%; height: 130px">
               <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 1, Unread comment thread, 3 replies"></button>
               <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
@@ -66,7 +68,23 @@
                 <p>Sample long feedback that goes on and on and on and on and on and on and on and on and on and on and on and on to the end 4</p>
               </div>
             </div>
-            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 560px; left: 0px; width: 100%; height: 100px">
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 560px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample feedback 27, 2 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#27 · Page 1</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span></span><span>4 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 27</p><div><img alt="" /><img alt="" /></div></div>
+              <div class="comments_row_presentation--footer--Ft8pQ"><span>2 replies</span><span>·</span><span>2 images</span></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 720px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 26, 1 reply"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#26 · Page 2</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester A</span><span></span><span>5 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 26</p><div><img alt="" /><img alt="" /><img alt="" /></div></div>
+              <div><div>1 reply</div><div>3 images</div></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 880px; left: 0px; width: 100%; height: 100px">
               <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample feedback 5, 2 replies"></button>
               <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span>5 days ago</span></div>
               <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 5</p></div>

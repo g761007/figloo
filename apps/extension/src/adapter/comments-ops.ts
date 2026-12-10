@@ -1,8 +1,8 @@
 import type { CommentThread, CommentsRestored, ListCommentsParams, ListCommentsResult } from "@figloo/protocol";
 import { UI_ANCHORS } from "./anchors.js";
-import { DomRowSource, synthesizeClick } from "./dom-source.js";
+import { DomRowSource } from "./dom-source.js";
 import type { ExplorerCore } from "./explorer-core.js";
-import { BACKGROUND_MESSAGE, OP_MAX_UI_OPS, OpError, normalized, sleep, watchForUser, type UserSelection } from "./operation.js";
+import { BACKGROUND_MESSAGE, OP_MAX_UI_OPS, OpError, normalized, watchForUser, type UserSelection } from "./operation.js";
 import { StopExploration } from "./tree.js";
 
 /**
@@ -11,19 +11,22 @@ import { StopExploration } from "./tree.js";
  * `button[data-card-main-action][aria-label="Select comment by …"]` inside a card
  * `div.comments_row_presentation--cardRoot--<hash>`, absolutely placed in a tall container. A card
  * holds the texts "#n · page", the author, the relative time, the full text (cut short only on
- * screen), and "N reply|replies" when there are replies. Opening the tab switches the tool to Comment
+ * screen), and below it a footer such as "N replies · N images" (seen on real Figma in M4, where a
+ * thread's text took in those lines). Opening the tab switches the tool to Comment
  * mode; it neither moves the view nor marks threads read. Nothing here opens a thread, types in the
  * search field, or changes Sort/Filter or Settings.
  */
 const COMMENTS_PANEL = UI_ANCHORS.commentsPanel.selector;
 const COMMENT_ROW = UI_ANCHORS.commentRow.selector;
 const CARD = '[class*="comments_row_presentation--cardRoot"]';
-/** The toolbar's Comment tool, labeled "Comment (N unread)" when there are unread threads. */
-const COMMENT_TOOL = 'button[aria-pressed][aria-label^="Comment"]';
 const LABEL_PREFIX = "Select comment by ";
 const UNREAD_MARK = ", Unread comment thread";
 const LABEL_REPLIES = /, (\d+) (?:reply|replies)$/;
-const REPLIES = /^(\d+) (?:reply|replies)$/;
+const REPLIES = /(?:^|·\s*)(\d+) (?:reply|replies)(?:\s*·|$)/;
+/** Elements of a card that hold its footer rather than its text, by the class Figma gives them. */
+const FOOTER_CLASS = /--(footer|replies|replyCount|attachments?|summary)(--|\b)/i;
+/** The footer's words, for a footer Figloo cannot tell by its class: "2 replies", "1 image", "3 replies · 2 images", or "·". */
+const FOOTER_TEXT = /^(·|•|\d+ (?:repl(?:y|ies)|images?|attachments?|files?|videos?)(?:\s*·\s*\d+ (?:repl(?:y|ies)|images?|attachments?|files?|videos?))*)$/;
 const HEADER = /^#(\d+)\s*·\s*([\s\S]+)$/;
 const TOOLBAR_UNREAD = /^Comment \((\d+) unread\)$/;
 /** "2 days ago", "just now", "5m", or a date such as "Nov 12" or "Nov 12, 2025". */
@@ -33,7 +36,6 @@ const TIME =
 const PANEL_WAIT_MS = 3_000;
 const ROWS_WAIT_MS = 1_500;
 const SCROLL_WAIT_MS = 1_000;
-const TOOL_WAIT_MS = 1_000;
 
 const NOT_ENGLISH_MESSAGE = "Figloo reads the Comments panel by Figma's English labels; switch Figma's language to English";
 
@@ -48,9 +50,12 @@ export function readCommentCard(row: Element): CommentThread | null {
   const [, number, page] = HEADER.exec(header.textContent!.trim())!;
   // Text after the header in order, with line breaks where a block or a list item starts.
   const pieces: { text: string; block: Element | null; item: boolean }[] = [];
+  const footers = [...card.querySelectorAll("*")].filter((el) => FOOTER_CLASS.test(el.getAttribute("class") ?? ""));
+  const footerText = footers.map((el) => el.textContent ?? "").join(" · ");
   const walker = card.ownerDocument.createTreeWalker(card, 0x4 | 0x1);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (header.contains(node) || !(header.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (footers.some((footer) => footer.contains(node))) continue;
     if (node.nodeType === 1) {
       if ((node as Element).tagName === "BR") pieces.push({ text: "\n", block: null, item: false });
       continue;
@@ -66,9 +71,10 @@ export function readCommentCard(row: Element): CommentThread | null {
   if (!author || timeAt < 0) return null;
   const time = pieces[timeAt]!.text.trim();
   const body = pieces.slice(timeAt + 1);
-  const last = body[body.length - 1];
-  const repliesText = last && REPLIES.exec(last.text.trim());
-  if (repliesText) body.pop();
+  // A footer without a class Figloo knows is told by its words, at the end of the card only.
+  const trailing: string[] = [];
+  while (body.length > 0 && FOOTER_TEXT.test(body[body.length - 1]!.text.trim())) trailing.unshift(body.pop()!.text.trim());
+  const repliesText = REPLIES.exec([footerText, ...trailing].join(" · "));
   let text = "";
   let block: Element | null | undefined;
   for (const piece of body) {
@@ -83,12 +89,15 @@ export function readCommentCard(row: Element): CommentThread | null {
     block = piece.block;
   }
   const replies = LABEL_REPLIES.exec(label)?.[1] ?? repliesText?.[1] ?? "0";
+  const lines = text.split("\n").map((line) => line.trim());
+  // A footer drawn in the same block as the text ends up as its last lines.
+  while (lines.length > 1 && FOOTER_TEXT.test(lines[lines.length - 1]!)) lines.pop();
   return {
     number: Number(number),
     page: normalized(page!),
     author,
     time,
-    text: text.split("\n").map((line) => line.trim()).join("\n").trim(),
+    text: lines.join("\n").trim(),
     replies: Number(replies),
     unread: label.includes(UNREAD_MARK),
   };
@@ -101,34 +110,6 @@ export function toolbarUnread(doc: Document): number | null {
     if (match) return Number(match[1]);
   }
   return null;
-}
-
-/** The pressed tool in the toolbar that holds the Comment tool, by label and place; null without that toolbar. */
-function pressedTool(doc: Document): { label: string; index: number } | null {
-  const comment = doc.querySelector(COMMENT_TOOL);
-  const group = comment?.closest('[role="toolbar"]') ?? comment?.parentElement;
-  if (!group) return null;
-  const tools = [...group.querySelectorAll("button[aria-pressed]")];
-  const index = tools.findIndex((tool) => tool.getAttribute("aria-pressed") === "true");
-  return index < 0 ? null : { label: tools[index]!.getAttribute("aria-label") ?? "", index };
-}
-
-const commentMode = (doc: Document) => doc.querySelector(COMMENT_TOOL)?.getAttribute("aria-pressed") === "true";
-const isComment = (label: string) => label.startsWith("Comment");
-
-/** Leaves Comment mode for the tool the user had, by clicking it, unless Figma did so itself or the user picked another. */
-async function restoreTool(doc: Document, before: { label: string; index: number } | null): Promise<boolean> {
-  if (!before || isComment(before.label)) return true;
-  for (let waited = 0; commentMode(doc) && waited < TOOL_WAIT_MS; waited += 50) await sleep(50);
-  if (!commentMode(doc)) return true;
-  const comment = doc.querySelector(COMMENT_TOOL);
-  const group = comment?.closest('[role="toolbar"]') ?? comment?.parentElement;
-  const tools = [...(group?.querySelectorAll("button[aria-pressed]") ?? [])];
-  const tool = tools.find((el) => el.getAttribute("aria-label") === before.label) ?? tools[before.index];
-  if (!tool || isComment(tool.getAttribute("aria-label") ?? "")) return false;
-  synthesizeClick(tool);
-  for (let waited = 0; commentMode(doc) && waited < TOOL_WAIT_MS; waited += 50) await sleep(50);
-  return !commentMode(doc);
 }
 
 /** The element of the panel that scrolls, when its rows do not all fit. */
@@ -164,20 +145,13 @@ export async function listComments(core: ExplorerCore, params: ListCommentsParam
     const { value, uiOps, elapsedMs } = await core.run(
       async (tree, source) => {
         if (countBefore !== 0) before = await core.userSelection(tree);
-        const toolBefore = pressedTool(core.doc);
-        const back = await core.showSidebarTab("Comments", "the Comments panel");
-        if (!back) {
-          const guest = core.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
-          throw new OpError(
-            "UI_NOT_READY",
-            guest ? "Figma shows no Comments tab; guest sessions have none, so sign in to Figma to read comments" : `Figloo cannot find the Comments tab in Figma's right sidebar; Figma may have changed its UI. ${NOT_ENGLISH_MESSAGE} if it is not`,
-          );
-        }
+        // The tab and the tool go back once the panel is read, before the selection does.
+        core.beginUi();
         try {
-          return await readPanel(core, tree, source, params, identity.page);
+          return await readComments(core, tree, source, params, identity.page);
         } finally {
-          restored.tab = await back().catch(() => false);
-          restored.tool = await restoreTool(core.doc, toolBefore).catch(() => false);
+          const back = await core.endUi();
+          if (back) Object.assign(restored, back);
         }
       },
       async (tree, source) => {
@@ -190,6 +164,19 @@ export async function listComments(core: ExplorerCore, params: ListCommentsParam
     if (viewBefore && now && (now.x !== viewBefore.x || now.y !== viewBefore.y || now.zoom !== viewBefore.zoom)) restored.view = await core.putViewBack(viewBefore, user);
     user.dispose();
   }
+}
+
+/** Opens the Comments tab, which Figma follows with Comment mode, and reads the panel. */
+async function readComments(core: ExplorerCore, tree: { check(): void }, source: DomRowSource, params: ListCommentsParams, page: string | null): Promise<Pick<ListCommentsResult, "threads" | "leftOut" | "outOfScope" | "complete" | "unreadable">> {
+  // On real Figma (M4) the Comments tab did not seem to stay marked selected; the panel showing is enough.
+  if (!(await core.showSidebarTab("Comments", "the Comments panel", () => core.doc.querySelector(COMMENTS_PANEL) !== null))) {
+    const guest = core.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
+    throw new OpError(
+      "UI_NOT_READY",
+      guest ? "Figma shows no Comments tab; guest sessions have none, so sign in to Figma to read comments" : `Figloo cannot find the Comments tab in Figma's right sidebar; Figma may have changed its UI. ${NOT_ENGLISH_MESSAGE} if it is not`,
+    );
+  }
+  return readPanel(core, tree, source, params, page);
 }
 
 async function readPanel(
