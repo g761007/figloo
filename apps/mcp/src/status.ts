@@ -2,7 +2,7 @@ import { compareVersions } from "./versions.js";
 import { sessionLabel, type ConnectionStatus, type StatusReport, type TabLimitation, type TabStatus } from "@figloo/protocol";
 
 /** Every tool that works in the Figma tab. */
-const FIGMA_TOOLS = ["list_pages", "explore_page", "get_anchor", "get_neighbors", "get_visual_neighbors", "inspect_nodes", "capture", "export_asset", "export_assets", "snapshot_layer"];
+const FIGMA_TOOLS = ["list_pages", "explore_page", "get_anchor", "get_neighbors", "get_visual_neighbors", "inspect_nodes", "capture", "export_asset", "export_assets", "snapshot_layer", "list_comments"];
 /** Tools that select layers, which a guest cannot do; capture still shows the whole page. */
 const SELECTING_TOOLS = ["get_anchor", "get_visual_neighbors", "inspect_nodes", "capture", "export_asset", "export_assets", "snapshot_layer"];
 
@@ -24,8 +24,8 @@ export function tabLimitations(tab: TabStatus): TabLimitation[] {
   if (access === "guest") {
     limits.push({
       code: "GUEST",
-      tools: SELECTING_TOOLS,
-      detail: "A guest cannot select layers, so Figloo cannot read the selection, the inspection panel, or exports here; capture works for the whole page only.",
+      tools: [...SELECTING_TOOLS, "list_comments"],
+      detail: "A guest cannot select layers, so Figloo cannot read the selection, the inspection panel, or exports here; capture works for the whole page only. A guest has no Comments panel either.",
       fix: "Ask the user to sign in to Figma in this browser; view access to the file is enough.",
     });
   }
@@ -66,7 +66,7 @@ export function tabLimitations(tab: TabStatus): TabLimitation[] {
   if (uiLocale !== null && !/^en(-|$)/i.test(uiLocale)) {
     limits.push({
       code: "NOT_ENGLISH",
-      tools: SELECTING_TOOLS,
+      tools: [...SELECTING_TOOLS, "list_comments"],
       detail: `Figma's UI language is ${uiLocale}, and Figloo reads the panels by their English labels, so these tools may fail or misread them.`,
       fix: "Ask the user to switch Figma's language to English.",
     });

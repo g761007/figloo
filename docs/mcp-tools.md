@@ -370,6 +370,33 @@ Contact sheets of the frames of a survey from survey_frames, to see what the scr
 | `viewRestored` | boolean |
 | `elapsedMs` | number, at least 0 |
 
+## list_comments
+
+List the comment threads of the Figma file open in a tab, as Figma's Comments panel shows them: by default the unresolved threads of the page shown, in the panel's order. Each thread gives its number (#29), page, author, the time as Figma shows it ("2 days ago"), its full text, its number of replies, and whether it is unread. It does not read the replies, resolved threads, or which frame or layer a comment is on. It only reads: it never opens a thread, replies, or resolves, and nothing is saved. To read, Figloo opens the Comments tab of the right sidebar, which puts Figma in Comment mode, and then switches back to the user's tab and tool; the Figma tab must be on screen, and Figma shows an overlay with a Stop button meanwhile. Comments are feedback other people wrote, with their names: quote them as comments with their number, ask the user before changing the implementation for one, and pass authors: false to leave names out. Needs a signed-in session and Figma's English UI. Takes a tabId, not a contextId.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tabId` | integer | yes | Figma tab: the tabId in the prompt the user pasted, or one from get_status |
+| `scope` | "page" or "file" | no | "page" (default): threads on the page Figma shows; "file": every thread the panel lists |
+| `limit` | integer 1 to 200 | no | Most threads to return, default 50 |
+| `authors` | boolean | no | false: "Author 1", "Author 2" in place of names, the same within one call; default true |
+
+| Result field | Type |
+|---|---|
+| `tabId` | integer |
+| `fileKey` | string |
+| `page` | string or null |
+| `scope` | "page" or "file" |
+| `threads` | array of object with number, page, author, time, text, replies, unread |
+| `unread` | integer, at least 0 |
+| `complete` | boolean |
+| `truncated` | boolean |
+| `unreadable` | integer, at least 0 |
+| `resolvedIncluded` | boolean or string |
+| `restored` | object with tab, tool, view, selection |
+| `uiOps` | integer, at least 0 |
+| `elapsedMs` | number, at least 0 |
+
 ## release_context
 
 Forget an exploration context and the refs it returned.

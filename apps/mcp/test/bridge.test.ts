@@ -45,6 +45,18 @@ describe("Bridge handshake", () => {
     expect((await ext.closed).code).toBe(4001);
   });
 
+  it("tells an extension still on protocol 0.4.0 (Figloo 0.8) to update once the server speaks 0.5.0, which list_comments needs", async () => {
+    expect(PROTOCOL_VERSION).toBe("0.5.0");
+    const bridge = track(await startBridge({ serverVersion: "0.9.0" }));
+    const ext = await openFakeExtension(bridge.port);
+    ext.send(hello({ protocolVersion: "0.4.0", extensionVersion: "0.8.2" }));
+    expect(await ext.next((m) => m.type === "error")).toMatchObject({
+      code: "PROTOCOL_MISMATCH",
+      message: "extension 0.8.2 speaks protocol 0.4.0, server 0.9.0 speaks 0.5.0; update the extension",
+    });
+    expect((await ext.closed).code).toBe(4001);
+  });
+
   it("refuses the upgrade when the origin is not the pinned extension", async () => {
     const bridge = track(await startBridge());
     await expect(openFakeExtension(bridge.port, "https://www.figma.com")).rejects.toThrow(/403/);

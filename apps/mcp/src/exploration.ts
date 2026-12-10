@@ -35,6 +35,7 @@ import {
   type NeighborRelation,
 } from "@figloo/protocol";
 import { BridgeError, type Bridge } from "./bridge.js";
+import { registerCommentTools } from "./comment-tools.js";
 import { knownParents, type ContextStore } from "./contexts.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
 import { describeError } from "./errors.js";
@@ -422,6 +423,7 @@ export function registerExplorationTools(server: McpServer, deps: ExplorationDep
   registerExportAssetsTool(server, deps, toolError);
   registerSnapshotTools(server, { bridge, contexts, snapshots: deps.snapshots, log, maxOutputBytes: MAX_OUTPUT_BYTES, ...(deps.root ? { root: deps.root } : {}) }, toolError);
   registerSurveyTools(server, { bridge, contexts, surveys: deps.surveys, log, maxOutputBytes: MAX_OUTPUT_BYTES }, toolError);
+  registerCommentTools(server, { bridge, log, maxOutputBytes: MAX_OUTPUT_BYTES }, toolError);
 
   server.registerTool(
     "release_context",
