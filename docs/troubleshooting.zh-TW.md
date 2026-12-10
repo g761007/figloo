@@ -11,7 +11,7 @@
 - **工具列圖示與 popup 視窗**：提示文字與 popup 視窗會顯示目前分頁的就緒狀態與 agent 連線，兩者內容相同。Popup 視窗中的「Diagnostics」提供可以貼到 bug report 的報告，不含檔案、頁面或圖層的名稱。
 - **選項頁面**：顯示連線狀態、Figloo 正在服務的 agent 工作階段、最近一次在工作階段之間交接的時間，以及最後一次的連線錯誤。
 - **Service worker 主控台**：在 `chrome://extensions`（或 `arc://extensions`）的 Figloo 卡片上點「service worker」。
-- **伺服器日誌**：伺服器每次被呼叫時，會在 stderr 寫一行，包含數量、UI 操作次數與耗時，但不含圖層名稱。要查看時，請在沒有 agent 工作階段執行伺服器的情況下，在終端機手動執行，例如 `node apps/mcp/dist/index.js`。
+- **伺服器日誌**：伺服器每次被呼叫時，會在 stderr 寫一行，包含數量、UI 操作次數與耗時，但不含圖層名稱；`list_comments` 也不記留言內文、作者與 page 名稱。要查看時，請在沒有 agent 工作階段執行伺服器的情況下，在終端機手動執行，例如 `node apps/mcp/dist/index.js`。
 
 `get_status` 的分頁限制：
 
@@ -42,6 +42,9 @@
 - `survey_frames` 回傳 `complete: false`：這一頁的 frame 超過一次呼叫在三分鐘內走訪得完的量。請用同樣的 contextId 與 refs 再呼叫，直到 `complete` 為 true；在那之前，`survey_thumbnails` 會回報 `SURVEY_INCOMPLETE`。
 - `survey_thumbnails` 的 `remaining` 還有 frame：這次呼叫的時間用完了，或 `stoppedBy` 寫出了中止的原因，例如使用者按了 Stop。請把這些 frame 再傳一次。執行期間 Figma 的畫面會在 frame 之間移動；每次截圖時遮罩會變成透明，所以不會被截進圖裡。
 - 更新到 0.8.0 後，`get_status` 回報 `PROTOCOL_MISMATCH`：bridge 協定改為 0.4.0，擴充功能與 MCP 伺服器都必須是 0.8.0。請重新載入擴充功能，並重新啟動更新前就開著的 agent 工作階段：它們的伺服器仍是 0.3.0，其中一個佔著連線埠時，擴充功能會被拒絕，一分鐘後才再試。
+- `list_comments` 回報 `UI_NOT_READY`：訪客沒有 Comments 面板，請登入 Figma；Figloo 也以英文標籤讀這個面板，其他 UI 語言請把 Figma 切成英文。訊息說 Figma 可能改了介面時，請重新整理分頁，仍然不行就附上 popup 的 Diagnostics 回報。
+- `list_comments` 之後，在畫布上點一下就開始新增留言：Figma 還停在 Comment 模式，結果中「Figloo 無法還原」的項目會列出工具。按 V 或選 Move 工具即可。
+- 更新到 0.9.0 後，`get_status` 回報 `PROTOCOL_MISMATCH`：bridge 協定升到 0.5.0，extension 與 MCP server 都要是 0.9；更新前已啟動的 agent 工作階段要重新啟動。
 - `snapshot_layer` 回報 `SUBTREE_TOO_LARGE`：這個圖層中有超過 2,000 個圖層。請改為對訊息中列出的某個子層建立快照。
 - 在 Codex 中，`snapshot_layer` 在 60 秒後失敗：請調高 `tool_timeout_sec`，見[在 agent 中註冊 MCP 伺服器](installation.zh-TW.md#2-在-agent-中註冊-mcp-伺服器)。
 - 工具回報 `BUSY` 並寫出另一個工作階段：Figloo 正在服務那個工作階段，它正在工作，或在 10 秒內用過 Figloo。稍後再試，或先在那個工作階段完成工作。

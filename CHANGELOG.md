@@ -4,6 +4,17 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 
 ## [Unreleased]
 
+Agents can read the comment threads designers and PMs left in the file with `list_comments`. The bridge protocol is now 0.5.0, so update the extension and the MCP server together, and restart agent sessions started before the update.
+
+### Added
+
+- `list_comments` lists the comment threads of the page Figma shows, or with `scope: "file"` of the whole file, as Figma's Comments panel shows them: each thread's number, page, author, the time as Figma shows it, the full text, the number of replies, and whether it is unread, as compact text with the threads also as fields. It reads at most `limit` threads (default 50, at most 200), and `authors: false` gives "Author 1", "Author 2" in place of names. It does not read replies, resolved threads, or which frame a comment is on, and says so on its last line. To read, it opens the Comments tab, which puts Figma in Comment mode, and then switches back to your tab and tool; it never opens a thread, replies, or resolves, and it saves nothing. It needs a signed-in session and Figma's English UI, and it has not yet been checked on real Figma.
+
+### Changed
+
+- `inspect_nodes`, `get_visual_neighbors`, `snapshot_layer`, `survey_frames`, `export_asset`, and `export_assets` switch the right sidebar back to the tab you had once they are done, also after Stop. Until now they left it on Properties, so if you had Comments open, you now find it open again.
+- The bridge protocol is 0.5.0, for `list_comments`. A 0.8 extension and a 0.9 server, or the other way around, refuse each other with `PROTOCOL_MISMATCH`, and `get_status` says which side to update.
+
 ## [0.8.2] - 2026-12-10
 
 Screenshots leave out comment pins again. The bridge protocol is still 0.4.0, so a 0.8.1 server works with the 0.8.2 extension and the other way around.

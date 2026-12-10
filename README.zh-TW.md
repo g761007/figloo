@@ -102,6 +102,7 @@ Agent 會檢查 Node.js、下載最新版本並核對檢查碼、註冊 MCP 伺�
 | **讀取設計稿** | |
 | `inspect_nodes` | 最多 5 個圖層在屬性面板中顯示的一切，包括數值綁定的 Figma 變數。 |
 | `capture` | 圖層或整個頁面的截圖。 |
+| `list_comments` | 這一頁或整個檔案的留言討論串，照 Figma 的 Comments 面板顯示：編號、作者、時間、完整內文、回覆數與是否未讀。不讀回覆內容、已解決的討論串，也不知道留言在哪個 frame。 |
 | **盤點多個 frame** | |
 | `survey_frames` | 整頁或你指定的 section 中每個 frame 的概覽，不讀屬性面板：尺寸、圖層數、依名稱分出的流程、畫布上的註解、共用的元件，以及需要人判斷的地方。70 個 frame 約 30 秒。 |
 | `survey_thumbnails` | 把盤點中的 frame 排成附編號的縮圖總覽，每張 12 個。 |
@@ -120,6 +121,7 @@ Agent 會檢查 Node.js、下載最新版本並核對檢查碼、註冊 MCP 伺�
 
 - Figma 只在分頁可見時套用選取、縮放與切換頁面，所以請把 Figma 分頁放在 agent 視窗旁邊。讀取頁面與選取在背景分頁也能運作；需要分頁在畫面上的工具會回報 `TAB_IN_BACKGROUND`，快照則會暫停，等分頁回到畫面上再繼續。
 - 這些工具會依序選取圖層，`capture`、`snapshot_layer` 與 `survey_thumbnails` 還會縮放畫面。之後會還原你的選取；開啟「Adapt content for screen readers」時，縮放比例與畫面位置也會還原。
+- 讀屬性面板的工具會把右側邊欄切到 Properties，`list_comments` 則切到 Comments，Figma 會因此進入 Comment 模式；結束後都會切回你原本的分頁與工具。
 - 開著多個 Figma 分頁時，從 popup 複製的提示會寫出分頁；沒有提示時，`get_status` 會請 agent 向你確認要用哪個檔案。
 
 ## 工具列圖示與 popup
@@ -157,7 +159,7 @@ Codex 另外需要在 `~/.codex/config.toml` 註冊 MCP 伺服器，見[在 agen
 
 ## 隱私與安全
 
-Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。快照存在 `~/.figloo/snapshots/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
+Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。留言是別人寫的文字，附有他們的姓名：`list_comments` 會把它們交給 agent，`authors: false` 不回傳姓名，Figloo 也不存任何留言。快照存在 `~/.figloo/snapshots/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
 
 ## 狀態與 Roadmap
 

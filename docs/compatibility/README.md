@@ -1,6 +1,6 @@
 # 相容性與已知限制
 
-最後更新：2026-11-24。各項結論的細節見文末各階段的驗證紀錄。
+最後更新：2026-12-10。各項結論的細節見文末各階段的驗證紀錄。
 
 ## 瀏覽器與作業系統
 
@@ -25,6 +25,7 @@
 | 英文 UI | 已驗證 |
 | 其他 UI 語言 | 未驗證。圖層類型與屬性欄位依英文標籤解析；0.5.0 起 `get_status` 以 `NOT_ENGLISH` 限制提示 |
 | 開啟「Adapt content for screen readers」 | 建議開啟；未開啟時 0.5.0 起 `get_status` 以 `NO_SCREEN_READER_MIRROR` 限制提示。截圖依圖層在畫面上的位置裁切；未開啟時改以畫布中心推估，這種情況的效果未驗證。截圖與快照結束後還原縮放比例與畫面位置，也需要這項設定 |
+| Comments 面板（`list_comments`） | 需要登入與英文 UI；訪客沒有 Comments 分頁。只有單元測試，尚未在真實 Figma 上確認 |
 | Figma UI 縮到最小 | 圖層面板不會渲染，狀態為 `DEGRADED`，需按 Cmd+\ 展開 |
 
 ## 功能
@@ -42,6 +43,7 @@
 | `export_asset` | 已驗證 SVG、PNG 與 JPG、設計師的設定、臨時設定與 ZIP，以及 2026-10 改版後的格式選單；PDF 未驗證 | 需要 |
 | `export_assets` | 已驗證，12 個圖層一次匯出、從快照匯出、重新載入分頁後以快取的快照匯出；隱藏圖層跳過 | 需要 |
 | `snapshot_layer` | 已驗證，278 個圖層約 35 秒；最多 2,000 層，讀不完時分次接著讀，以較短的時間上限驗證過分段讀取的結果與一次讀完的相同；需要開啟「Adapt content for screen readers」才能量到大部分圖層的位置。讀取期間顯示遮罩，可用「Stop」或 Esc 中止；設計沒變時重讀，比對出 0 個變更；結束後還原縮放比例與畫面位置 | 開始時需要；讀取中進入背景會暫停，回到畫面後繼續 |
+| `list_comments` | 已實作，只有單元測試與 MCP 鏈路的測試，尚未在真實 Figma 上確認；讀完後切回原本的分頁與工具 | 需要 |
 | `query_snapshot` | 已驗證，只讀快照檔；`changed: true` 篩選只由單元測試涵蓋 | 否 |
 | `summarize_snapshot` | 已驗證，只讀快照檔；以本機三份真實快照核對，顏色、文字樣式與 instance 的數量都與另外統計的結果相同 | 否 |
 | 工具列圖示與 popup | 已驗證，包括「Diagnostics」複製的報告不含設計資訊 | 點圖示時分頁本來就在畫面上 |
@@ -62,6 +64,8 @@
 11. Mirror 偶爾會給出過時的絕對位置：2026-10-02 實測時，root 比畫面高了 33 px，直到選取另一個頂層 frame 才恢復，觸發條件未查明。`snapshot_layer` 會用截圖本身確認並修正 root 的位置，結果寫在 `image.alignment`；無法確認時標為 `unconfirmed`，`rootInImage` 可能偏移。大綱中的位置是圖層之間的相對位置，不受影響。`capture` 的裁切沒有這項確認。
 12. Figma 不匯出隱藏圖層，也不匯出位在隱藏群組中的圖層，親手按 Export 也沒有反應。`export_asset` 會回報 `LAYER_HIDDEN`，`export_assets` 從快照匯出時會跳過它們。圖層面板以灰色標示隱藏圖層，instance 與其中的圖層則以最暗的紫色標示。
 13. 截圖時會隱藏協作者的游標、底部工具列與檢視權限橫幅、留言標記與提示框；別人的選取框是 Figma 畫在畫布上的，仍會出現在截圖中。
+14. `list_comments` 不讀回覆內容、已解決的討論串，也不知道留言在哪個 frame 或圖層；是否包含已解決的討論串無法確認。讀取時會切到 Comments 分頁，Figma 因此進入 Comment 模式，結束後切回原本的分頁與工具；還原不了的項目寫在 `restored`。
+15. 讀屬性面板的工具（`inspect_nodes`、`get_visual_neighbors`、`snapshot_layer`、`survey_frames`、匯出）在 0.9.0 起結束時切回使用者原本的側邊欄分頁，以前會停在 Properties。
 
 ## 各階段驗證紀錄
 
@@ -97,3 +101,4 @@
 - [截圖不拍進協作者的游標與介面覆蓋物](2026-11-24-capture-overlays.md)
 - [盤點多個 frame：`survey_frames`](2026-11-24-frame-survey.md)
 - [截圖不拍進新版的留言標記](2026-12-10-comment-pins.md)
+- [讀取 Figma 留言：`list_comments`，以及側邊欄分頁的還原](2026-12-10-list-comments.md)

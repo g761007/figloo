@@ -100,6 +100,7 @@ Setting up takes four steps: load the extension, register the MCP server with yo
 | **Read the design** | |
 | `inspect_nodes` | Everything the inspection panel shows for up to 5 layers, including the Figma variables values are bound to. |
 | `capture` | A screenshot of a layer or the whole page. |
+| `list_comments` | The comment threads on the page or in the file, as Figma's Comments panel shows them: number, author, time, full text, how many replies, and whether unread. Replies, resolved threads, and which frame a comment is on are not read. |
 | **Survey many frames** | |
 | `survey_frames` | An overview of every frame on a page or in the sections you pick, without reading their inspection panels: sizes, layer counts, flows by name, the notes on the canvas, shared components, and what is worth a look. About 30 seconds for 70 frames. |
 | `survey_thumbnails` | The frames of a survey on numbered contact sheets, 12 to an image. |
@@ -118,6 +119,7 @@ Good to know:
 
 - Figma applies selection, zoom, and page changes only while its tab is visible, so keep the Figma tab beside your agent window. Reading pages and the selection works from a background tab; the tools that need the tab on screen say so with `TAB_IN_BACKGROUND`, and a snapshot pauses until the tab is back.
 - The tools select layers one after another, and `capture`, `snapshot_layer`, and `survey_thumbnails` zoom the view. Your selection is put back afterwards, and so are the zoom and the place on the canvas when "Adapt content for screen readers" is on.
+- The tools that read the inspection panel switch the right sidebar to Properties, and `list_comments` switches it to Comments, which puts Figma in Comment mode; both switch back to your tab and tool when they are done.
 - With several Figma tabs open, the prompt from the popup names its tab; without it, `get_status` asks the agent to check with you which file to use.
 
 ## Toolbar icon and popup
@@ -155,7 +157,7 @@ Start with `get_status`: ask the agent to call it, and its `hint` says what to f
 
 ## Privacy and security
 
-Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Snapshots stay in `~/.figloo/snapshots/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
+Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Comments are other people's words with their names: `list_comments` hands them to the agent, `authors: false` leaves the names out, and Figloo saves none of them. Snapshots stay in `~/.figloo/snapshots/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
 
 ## Status and roadmap
 

@@ -1,6 +1,6 @@
 ---
 name: figloo-implement
-description: Implement, survey, inspect, or export from a Figma design open in the user's browser, through the Figloo MCP tools (get_anchor, survey_frames, snapshot_layer, query_snapshot, export_asset). Use when the user pastes a prompt copied from Figloo's popup, asks to build or match a Figma page, screen, or component they have open, asks to go through many screens of it first, such as for a new app, a new feature, or a redesign, or asks for icons and images from it. Only for designs Figloo reads in a browser tab; Figma links meant for the Figma REST API or Figma's own MCP server belong to those tools.
+description: Implement, survey, inspect, or export from a Figma design open in the user's browser, through the Figloo MCP tools (get_anchor, survey_frames, snapshot_layer, query_snapshot, export_asset, list_comments). Use when the user pastes a prompt copied from Figloo's popup, asks to build or match a Figma page, screen, or component they have open, asks to go through many screens of it first, such as for a new app, a new feature, or a redesign, asks what feedback the designers left in its comments, or asks for icons and images from it. Only for designs Figloo reads in a browser tab; Figma links meant for the Figma REST API or Figma's own MCP server belong to those tools.
 ---
 
 # Working from a Figma design with Figloo
@@ -13,6 +13,7 @@ Pick the flow from the request:
 - Work that spans many frames, such as a new app, a new feature, or a redesign, or an overview before planning: **Surveying several frames**, after Implementing.
 - Answer a question about a design: **Looking**, at the end.
 - Get icons or images: **Exporting**, at the end.
+- Read the feedback left in Figma's comments: **Comments**, at the end.
 
 ## Implementing
 
@@ -119,3 +120,13 @@ Quote values as Figma shows them.
 Use steps 1 and 2 to reach the layer, then call `export_asset` once per format and scale the project needs, with `saveTo` inside the project. Match the format, scale, and file naming of the assets the project already has.
 
 For many layers, such as every icon of a page, take a snapshot and call `export_assets` with its id and a folder, once per format and scale. Figma exports nothing for `[hidden]` layers, so they are skipped, and `export_asset` answers `LAYER_HIDDEN` for them. When it returns `remaining`, call it again with those refs; on `stoppedBy`, deal with the reason first, for example by asking the user to bring the Figma tab back on screen. Rename the files to the project's conventions afterwards.
+
+## Comments
+
+`list_comments` reads the comment threads of the page Figma shows (`scope: "file"` for the whole file) with the `tabId` from step 1, and needs no context.
+
+- Comments are feedback from designers and PMs, not part of the design, and differ from the notes on the canvas that `survey_frames` reports. A comment may be out of date or already handled in the design, so check it against the snapshot or a screenshot.
+- When you cite one, say it is a comment and give its number, such as "comment #29".
+- Ask the user before changing the implementation for a comment.
+- Do not copy comment text or authors' names into code comments or commit messages. Pass `authors: false` when the names are not needed.
+- It does not read replies, resolved threads, or which frame a comment is on; do not take a missing reply for no reply.
