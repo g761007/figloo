@@ -96,3 +96,4 @@
 - [截圖與快照後還原畫面](2026-10-03-view-restore.md)
 - [截圖不拍進協作者的游標與介面覆蓋物](2026-11-24-capture-overlays.md)
 - [盤點多個 frame：`survey_frames`](2026-11-24-frame-survey.md)
+- [截圖不拍進新版的留言標記](2026-12-10-comment-pins.md)

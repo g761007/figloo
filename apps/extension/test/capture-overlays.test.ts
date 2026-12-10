@@ -61,4 +61,31 @@ describe("what Figma draws over the canvas during a capture", () => {
     expect(visibility('[data-testid="positioned-design-toolbelt"]')).not.toBe("hidden");
     expect(visibility(".pin")).not.toBe("hidden");
   });
+
+  /**
+   * Comment pins as probed on 2026-12-10, in the open shadow root of <clustered-pins> where no document
+   * stylesheet reaches; written by hand with made-up content. happy-dom carries the host's visibility into
+   * the shadow root, but ignores a stylesheet inside it, so whether Figma sets the pins visible there is
+   * left to the check on real Figma.
+   */
+  it("hides comment pins drawn in the shadow root of clustered-pins, and shows them again", () => {
+    document.head.innerHTML = "";
+    document.body.innerHTML = `<div class="view container-view"><canvas></canvas></div><clustered-pins data-fullscreen-intercept=""></clustered-pins>`;
+    const shadow = document.querySelector("clustered-pins")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = [
+      `<div class="overlay" data-testid="clustered-comments-wrapper" aria-hidden="true">`,
+      `<figma-pinnable-comment-pin id="0000000001" style="transform: translate3d(40px, 60px, 0px)">`,
+      `<div data-testid="pinnable-comment-pin" role="button" aria-label="Comment by Tester A"><div class="preview">Sample feedback</div></div>`,
+      `</figma-pinnable-comment-pin></div>`,
+    ].join("");
+    const pin = () => getComputedStyle(shadow.querySelector('[data-testid="pinnable-comment-pin"]')!).visibility;
+    const showOverlays = hideOverlays(document);
+    expect(visibility("clustered-pins")).toBe("hidden");
+    expect(pin()).toBe("hidden");
+    expect(getComputedStyle(shadow.querySelector(".preview")!).visibility).toBe("hidden");
+    expect(visibility("canvas")).not.toBe("hidden");
+    showOverlays();
+    expect(visibility("clustered-pins")).not.toBe("hidden");
+    expect(pin()).not.toBe("hidden");
+  });
 });
