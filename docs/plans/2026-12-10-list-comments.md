@@ -12,7 +12,7 @@
 
 ## 使用者的決定，2026-12-10
 
-1. 作者姓名：`authors` 預設回傳姓名，`authors: false` 時不回傳。
+1. 作者姓名：`authors` 預設回傳姓名，`authors: false` 時不回傳。2026-12-10 條款風險審閱後改為：`list_comments` 預設關閉（`~/.figloo/config.json` 的 `"comments": true` 開啟），`authors` 預設為 false，見相容性紀錄。
 2. 已解決的討論串：v1 沒有 `includeResolved`。
 3. 發版：截圖的留言標記修正先單獨發 0.8.2，不改協定；`list_comments` 之後在 0.9.0 發，協定升到 0.5.0。
 4. 分頁還原：這一輪修正 `showPropertiesTab`，讓它切回原本的側邊欄分頁；與一般化的分頁切換一起在 0.9.0 發。

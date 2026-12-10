@@ -40,7 +40,7 @@ Figloo never edits the design. It selects and expands layers, zooms, and switche
 
 | What | Where | What it holds |
 |---|---|---|
-| Config | `~/.figloo/config.json` (mode 0600) | The pairing token, the port, the allowed extension IDs, and settings such as `snapshotTtlHours`. |
+| Config | `~/.figloo/config.json` (mode 0600) | The pairing token, the port, the allowed extension IDs, and settings such as `snapshotTtlHours` and `comments`, which turns `list_comments` on. |
 | Snapshots | `~/.figloo/snapshots/` (folders 0700, files 0600) | Per Figma file key and root layer: the layers' names, text, properties, and positions, and a screenshot. A snapshot is reused for 24 hours by default. An expired one is kept 30 days to compare the next snapshot with; after that, it is deleted the next time Figloo saves a snapshot of the same file. |
 | Surveys | `~/.figloo/surveys/` (folders 0700, files 0600) | Per Figma file key and scope: each surveyed frame's name and size, the names and types of the layers in it (a text layer's name is usually its text), and the sections. A survey is reused for 24 hours by default, the same `snapshotTtlHours` as snapshots; an expired one is deleted the next time Figloo saves a survey of the same file. |
 | Comments | Nowhere | `list_comments` reads the Comments panel on each call and saves nothing, on disk or in memory between calls. |
@@ -52,6 +52,8 @@ Figloo never edits the design. It selects and expands layers, zooms, and switche
 
 Figloo has no server, no account, and no telemetry. The extension talks only to the local server, and the server returns what it reads only to the agent that called the tool. What the agent does with that content, such as sending it to its model provider, is up to the agent and its provider, so check their data policies before using Figloo on confidential designs.
 
-Comments are other people's words with their names. `list_comments` hands the text, the author's name as Figma shows it, and the page name of each thread it reads to the agent, and so possibly to its model provider; `authors: false` leaves the names out. It reads the threads of the page shown by default, and never the replies.
+Comments are other people's words with their names, so `list_comments` is off until the user adds `"comments": true` to `~/.figloo/config.json`, which the server reads on every call. Once on, it hands the text and the page name of each thread it reads to the agent, and so possibly to its model provider; authors' names go along only when the call asks for them with `authors: true`. It reads the threads of the page shown by default, and never the replies.
+
+Figloo automates Figma's web UI, which Figma's terms may not allow; the README's [Terms and account risk](README.md#terms-and-account-risk) says what that means for your account.
 
 The Figma tab keeps talking to Figma as it always does. Installing Figloo downloads release files from GitHub: the Claude Code plugin downloads the server bundle of its version, and [docs/agent-install.md](docs/agent-install.md) has the agent check every file against the SHA-256 checksums in the release notes, which the release workflow computes from the files it uploads.

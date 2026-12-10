@@ -169,3 +169,14 @@ M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
 4. 以 `orca computer` 讀無障礙樹中 role 為 main 的 mirror：分別在「Move 有選取」「Move 沒有選取」「Comment 模式」三種狀態下，記下它有沒有子項目、有幾個。這不需要呼叫 Figloo。
 
 原因 1 確認時的修正方向：在選取目標之後、縮放之前讀畫面（選取不移動畫面），並在還原空的選取之前、目標還被選取時先還原畫面。整頁截圖沒有目標，需要另外處理。
+
+## 預設關閉與作者姓名，2026-12-10
+
+擁有者在 Figma 條款風險的審閱之後（Figma 的 AUP 2026-12-07 生效；不是法律意見）改變了兩個決定，取代計畫的決定 1：
+
+- `list_comments` 預設關閉。使用者在 `~/.figloo/config.json` 加上 `"comments": true` 才會開啟；server 每次呼叫都重新讀這個設定，不必重新啟動。關閉時回 `COMMENTS_DISABLED`，訊息與提示說明為什麼預設關閉（留言是別人寫的文字與姓名）與怎麼開啟，不會送出任何請求到 Figma。選 server 的設定檔而不是 extension 的選項頁，是因為 `snapshotTtlHours` 已經在那裡，不需要新的介面，而且只有使用者自己能改。
+- `authors` 預設為 false，回傳「Author 1」「Author 2」；只有呼叫時明確傳 `authors: true` 才回傳姓名。
+- 登入版 canary 在自己的臨時設定中開啟這個設定。
+- 讀取時的遮罩標題改為「Figloo automation is reading this page for your coding agent」，並說明是使用者要 agent 做的。
+
+這些都只有單元測試，尚未在真實 Figma 上確認遮罩的文字。

@@ -42,6 +42,7 @@
 - `survey_frames` 回傳 `complete: false`：這一頁的 frame 超過一次呼叫在三分鐘內走訪得完的量。請用同樣的 contextId 與 refs 再呼叫，直到 `complete` 為 true；在那之前，`survey_thumbnails` 會回報 `SURVEY_INCOMPLETE`。
 - `survey_thumbnails` 的 `remaining` 還有 frame：這次呼叫的時間用完了，或 `stoppedBy` 寫出了中止的原因，例如使用者按了 Stop。請把這些 frame 再傳一次。執行期間 Figma 的畫面會在 frame 之間移動；每次截圖時遮罩會變成透明，所以不會被截進圖裡。
 - 更新到 0.8.0 後，`get_status` 回報 `PROTOCOL_MISMATCH`：bridge 協定改為 0.4.0，擴充功能與 MCP 伺服器都必須是 0.8.0。請重新載入擴充功能，並重新啟動更新前就開著的 agent 工作階段：它們的伺服器仍是 0.3.0，其中一個佔著連線埠時，擴充功能會被拒絕，一分鐘後才再試。
+- `list_comments` 回報 `COMMENTS_DISABLED`：讀取留言預設關閉，因為留言是別人寫的文字與姓名，會交給你的 agent 與它的模型服務。要開啟時，在 `~/.figloo/config.json` 加上 `"comments": true`；下一次呼叫就會讀到這個設定，不必重新啟動。
 - `list_comments` 回報 `UI_NOT_READY`：訪客沒有 Comments 面板，請登入 Figma；Figloo 也以英文標籤讀這個面板，其他 UI 語言請把 Figma 切成英文。訊息說 Figma 可能改了介面時，請重新整理分頁，仍然不行就附上 popup 的 Diagnostics 回報。
 - `list_comments` 之後，在畫布上點一下就開始新增留言：Figma 還停在 Comment 模式，結果中「Figloo 無法還原」的項目會列出工具。按 V 或選 Move 工具即可。
 - 更新到 0.9.0 後，`get_status` 回報 `PROTOCOL_MISMATCH`：bridge 協定升到 0.5.0，extension 與 MCP server 都要是 0.9；更新前已啟動的 agent 工作階段要重新啟動。
