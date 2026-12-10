@@ -1,6 +1,6 @@
 # 截圖不拍進新版的留言標記
 
-狀態：已實作，等使用者在真實 Figma 上確認；預定隨 0.8.2 發布
+狀態：已實作，並已在真實 Figma 上確認；預定隨 0.8.2 發布，`test:release` 與登入版 canary 尚未執行
 日期：2026-12-10
 依據：[讀取 Figma 留言的計畫](../plans/2026-12-10-list-comments.md)的 M0 與 M1
 
@@ -40,11 +40,14 @@
 | 單元測試 | 結構傾印：哨兵字串不出現在輸出中，計數正確。截圖覆蓋物：宿主的 computed `opacity` 在截圖期間為 0、之後恢復，畫布不受影響。全部單元測試與 typecheck 通過 |
 | 0.8.1 的截圖是否拍進標記 | 確認：有標記 |
 | 結構：舊容器是否為空、標記的容器與數量、shadow root 是否把標記設成 `visible` | 確認：舊容器是空的；1 個 `clustered-pins`，2 個標記；頭像明確設成 `visible`。完整的結構傾印沒有匯出 |
-| 修正後 `capture` 的截圖沒有標記 | pending owner check |
-| 修正後 `snapshot_layer` 的截圖沒有標記 | pending owner check |
-| 修正後 `survey_frames` 只選那個 frame、再 `survey_thumbnails` 的縮圖沒有標記 | pending owner check |
-| 截圖之後 Figma 畫面上的標記恢復顯示 | pending owner check |
-| 登入版 canary | pending owner check |
+| 修正後 `capture` 的截圖沒有標記 | 確認：沒有標記（修正前同一個 frame 有） |
+| 修正後 `snapshot_layer` 的截圖沒有標記 | 確認：沒有標記；重新讀取 99 個圖層，完整，0 個無法讀取，畫面已還原 |
+| 修正後 `survey_frames` 只選那個 frame、再 `survey_thumbnails` 的縮圖沒有標記 | 確認：縮圖頁中沒有標記 |
+| 截圖之後 Figma 畫面上的標記恢復顯示 | 確認：每一步之後標記都恢復顯示，畫面、縮放與選取都還原 |
+| `pnpm test:release` | 尚未執行：worktree 沒有 `tests/integration/.env.local`，等使用者 |
+| 登入版 canary | 尚未執行，等使用者 |
+
+修正後的確認於 2026-12-10 由 coordinator agent 經使用者同意執行：與修正前同一個 frame，檢視權限，Dia；extension 0.8.2（78d4700），MCP server 0.8.1，協定 0.4.0。
 
 ## 沒有驗證
 
