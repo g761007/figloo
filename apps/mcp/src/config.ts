@@ -15,6 +15,18 @@ export interface Config {
   snapshotTtlHours: number;
 }
 
+/**
+ * Whether the user turned list_comments on with "comments": true in the config file. Off by default,
+ * since comments are other people's words and names. Read on every call, so no restart is needed.
+ */
+export function commentsEnabled(): boolean {
+  try {
+    return (JSON.parse(readFileSync(configPath(), "utf8")) as { comments?: unknown }).comments === true;
+  } catch {
+    return false;
+  }
+}
+
 export function configDir(): string {
   return process.env.FIGLOO_CONFIG_DIR ?? join(homedir(), ".figloo");
 }

@@ -15,7 +15,7 @@ export interface ErrorInfo {
 }
 
 /** Error codes only the MCP server reports, beyond those of the bridge protocol. */
-export const SERVER_ERROR_CODES = ["INVALID_ARGUMENT", "SAVE_REFUSED", "SNAPSHOT_EXPIRED", "SNAPSHOT_INCOMPLETE", "SNAPSHOT_NOT_FOUND", "SUBTREE_TOO_LARGE", "SURVEY_INCOMPLETE", "SURVEY_NOT_FOUND"] as const;
+export const SERVER_ERROR_CODES = ["COMMENTS_DISABLED", "INVALID_ARGUMENT", "SAVE_REFUSED", "SNAPSHOT_EXPIRED", "SNAPSHOT_INCOMPLETE", "SNAPSHOT_NOT_FOUND", "SUBTREE_TOO_LARGE", "SURVEY_INCOMPLETE", "SURVEY_NOT_FOUND"] as const;
 
 export const ERRORS: Record<string, ErrorInfo> = {
   NOT_CONNECTED: { category: "connection", retry: "after_user", hint: "Call get_status for setup steps." },
@@ -94,6 +94,11 @@ export const ERRORS: Record<string, ErrorInfo> = {
     hint: "Pass the survey id exactly as survey_frames returned it; an expired survey is gone, so call survey_frames again.",
   },
   SURVEY_INCOMPLETE: { category: "snapshot", retry: "no", hint: "Call survey_frames again with the same contextId and refs until it returns complete: true." },
+  COMMENTS_DISABLED: {
+    category: "user_action",
+    retry: "after_user",
+    hint: 'Reading comments is off by default, since comments are other people\'s words and names and go to the agent and its model provider. Ask the user whether to turn it on: they add "comments": true to ~/.figloo/config.json, and the next call reads it.',
+  },
   INVALID_ARGUMENT: { category: "request", retry: "no", hint: "Check the tool's parameters against its description." },
   BAD_MESSAGE: { category: "request", retry: "no", hint: "Figloo could not read a message between its parts; ask the user to report it with the Diagnostics from the Figloo popup." },
   INTERNAL: { category: "internal", retry: "no", hint: "Something failed inside Figloo; the message says what. Ask the user to report it with the Diagnostics from the Figloo popup if it happens again." },

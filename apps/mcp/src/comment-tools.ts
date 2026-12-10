@@ -22,6 +22,8 @@ export const NOT_READ_LINE = "Not read: replies, resolved threads, and which fra
 
 export interface CommentDeps {
   bridge: Bridge;
+  /** Whether the user turned list_comments on with "comments": true in ~/.figloo/config.json, read on every call. */
+  commentsEnabled: () => boolean;
   log: (message: string) => void;
   /** Budget for one tool result. */
   maxOutputBytes: number;
@@ -63,22 +65,26 @@ export function registerCommentTools(server: McpServer, deps: CommentDeps, toolE
     {
       description:
         "List the comment threads of the Figma file open in a tab, as Figma's Comments panel shows them: by default the unresolved threads of the page shown, in the panel's order. " +
-        "Each thread gives its number (#29), page, author, the time as Figma shows it (\"2 days ago\"), its full text, its number of replies, and whether it is unread. " +
-          "Unread counts threads; the count on Figma's Comment tool also counts unread replies, so it can be higher. " +
+        "Off until the user turns it on, since comments are other people's words: without that, it fails with COMMENTS_DISABLED, whose hint says how. " +
+        "Each thread gives its number (#29), page, the time as Figma shows it (\"2 days ago\"), its full text, its number of replies, and whether it is unread; authors are \"Author 1\", \"Author 2\" unless authors: true asks for their names. " +
+        "Unread counts threads; the count on Figma's Comment tool also counts unread replies, so it can be higher. " +
         "It does not read the replies, resolved threads, or which frame or layer a comment is on. It only reads: it never opens a thread, replies, or resolves, and nothing is saved. " +
         "To read, Figloo opens the Comments tab of the right sidebar, which puts Figma in Comment mode, and then switches back to the user's tab and tool; the Figma tab must be on screen, and Figma shows an overlay with a Stop button meanwhile. " +
-        "Comments are feedback other people wrote, with their names: quote them as comments with their number, ask the user before changing the implementation for one, and pass authors: false to leave names out. " +
+        "Comments are feedback other people wrote, with their names: quote them as comments with their number, ask the user before changing the implementation for one, and ask for names with authors: true only when the user wants them. " +
         "Needs a signed-in session and Figma's English UI. Takes a tabId, not a contextId.",
       inputSchema: {
         tabId: z.number().int().describe("Figma tab: the tabId in the prompt the user pasted, or one from get_status"),
         scope: CommentScopeSchema.optional().describe('"page" (default): threads on the page Figma shows; "file": every thread the panel lists'),
         limit: z.number().int().min(1).max(MAX_COMMENT_LIMIT).optional().describe(`Most threads to return, default ${DEFAULT_COMMENT_LIMIT}`),
-        authors: z.boolean().optional().describe('false: "Author 1", "Author 2" in place of names, the same within one call; default true'),
+        authors: z.boolean().optional().describe('true: the authors\' names as Figma shows them; default false: "Author 1", "Author 2", the same within one call'),
       },
       outputSchema: ListCommentsOutputSchema,
     },
-    async ({ tabId, scope = "page", limit = DEFAULT_COMMENT_LIMIT, authors = true }) => {
+    async ({ tabId, scope = "page", limit = DEFAULT_COMMENT_LIMIT, authors = false }) => {
       try {
+        if (!deps.commentsEnabled()) {
+          throw Object.assign(new Error('list_comments is off by default, since comments are other people\'s words and names; to turn it on, add "comments": true to ~/.figloo/config.json'), { code: "COMMENTS_DISABLED" });
+        }
         const result = ListCommentsResultSchema.parse(await bridge.request("list_comments", { scope, limit, authors }, OP_TIMEOUT_MS, tabId));
         let cut = false;
         const all = result.threads.map((thread) => {

@@ -56,7 +56,8 @@ let context = null;
 const started = Date.now();
 try {
   const port = await freePort();
-  writeFileSync(join(configDir, "config.json"), JSON.stringify({ token: TOKEN, port }));
+  // list_comments is off by default; the canary's own config turns it on.
+  writeFileSync(join(configDir, "config.json"), JSON.stringify({ token: TOKEN, port, comments: true }));
   client = new Client({ name: "figloo-canary", version: "0" });
   await client.connect(
     new StdioClientTransport({

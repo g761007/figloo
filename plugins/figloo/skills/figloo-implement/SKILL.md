@@ -123,10 +123,10 @@ For many layers, such as every icon of a page, take a snapshot and call `export_
 
 ## Comments
 
-`list_comments` reads the comment threads of the page Figma shows (`scope: "file"` for the whole file) with the `tabId` from step 1, and needs no context.
+`list_comments` reads the comment threads of the page Figma shows (`scope: "file"` for the whole file) with the `tabId` from step 1, and needs no context. It is off until the user turns it on; on `COMMENTS_DISABLED`, tell the user what its hint says and let them decide, and do not change their config yourself.
 
 - Comments are feedback from designers and PMs, not part of the design, and differ from the notes on the canvas that `survey_frames` reports. A comment may be out of date or already handled in the design, so check it against the snapshot or a screenshot.
 - When you cite one, say it is a comment and give its number, such as "comment #29".
 - Ask the user before changing the implementation for a comment.
-- Do not copy comment text or authors' names into code comments or commit messages. Pass `authors: false` when the names are not needed.
+- Do not copy comment text or authors' names into code comments or commit messages. Authors come as "Author 1", "Author 2"; pass `authors: true` only when the user asks who wrote a comment.
 - It does not read replies, resolved threads, or which frame a comment is on; do not take a missing reply for no reply.

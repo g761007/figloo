@@ -49,7 +49,7 @@ afterEach(async () => {
 });
 
 /** The server and a fake extension that answers list_comments with `answer`, the whole chain but Figma. */
-async function setup(answer: (request: RequestMessage) => Reply) {
+async function setup(answer: (request: RequestMessage) => Reply, commentsEnabled = () => true) {
   const bridge = await startBridge();
   bridges.push(bridge);
   const ext = await pairFakeExtension(bridge.port);
@@ -63,7 +63,7 @@ async function setup(answer: (request: RequestMessage) => Reply) {
   });
   const logs: string[] = [];
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await createServer({ bridge, version: "test", log: (line) => logs.push(line) }).connect(serverTransport);
+  await createServer({ bridge, version: "test", log: (line) => logs.push(line), commentsEnabled }).connect(serverTransport);
   const client = new Client({ name: "test", version: "0" });
   await client.connect(clientTransport);
   clients.push(client);
@@ -79,7 +79,7 @@ describe("list_comments", () => {
   it("asks the tab for the shown page's threads by default and returns them as text, with the fields beside", async () => {
     const { call, requests } = await setup(() => ({ ok: true, result: result() }));
     const { text, output } = await call();
-    expect(requests[0]).toMatchObject({ op: "list_comments", tabId: 7, params: { scope: "page", limit: 50, authors: true } });
+    expect(requests[0]).toMatchObject({ op: "list_comments", tabId: 7, params: { scope: "page", limit: 50, authors: false } });
     expect(text.split("\n")).toEqual([
       `Comments on page "Page 1": 2 threads shown (1 unread). Read from Figma's Comments panel; times are as Figma shows them.`,
       "Figloo cannot tell whether resolved threads are among these.",
@@ -99,8 +99,16 @@ describe("list_comments", () => {
 
   it("passes scope, limit, and authors on", async () => {
     const { call, requests } = await setup(() => ({ ok: true, result: result() }));
-    await call({ scope: "file", limit: 200, authors: false });
-    expect(requests[0]!.params).toEqual({ scope: "file", limit: 200, authors: false });
+    await call({ scope: "file", limit: 200, authors: true });
+    expect(requests[0]!.params).toEqual({ scope: "file", limit: 200, authors: true });
+  });
+
+  it("is off until the user turns it on, and says how and why without asking Figma", async () => {
+    const { call, requests } = await setup(() => ({ ok: true, result: result() }), () => false);
+    const { error, text } = await call();
+    expect(error).toMatchObject({ code: "COMMENTS_DISABLED", hint: expect.stringMatching(/"comments": true.*config\.json/) });
+    expect(text).toMatch(/other people's words and names/);
+    expect(requests).toHaveLength(0);
   });
 
   it("refuses a limit above 200 before asking Figma", async () => {
