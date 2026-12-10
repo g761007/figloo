@@ -4,6 +4,14 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-10
+
+Screenshots leave out comment pins again. The bridge protocol is still 0.4.0, so a 0.8.1 server works with the 0.8.2 extension and the other way around.
+
+### Fixed
+
+- Screenshots from `capture`, `snapshot_layer`, and `survey_thumbnails` showed comment pins: Figma now draws them inside the shadow root of a `<clustered-pins>` element, which the rule Figloo added in 0.8.0 does not reach. Figloo hides that element while it takes the screenshot, and the pins show again afterwards.
+
 ## [0.8.1] - 2026-11-25
 
 Figma is locked while any Figloo tool works in it, so a stray click, scroll, or key no longer breaks a call; Stop or Esc on the overlay cancels it and puts back what Figloo changed. The bridge protocol is still 0.4.0, so a 0.8.0 server works with the 0.8.1 extension and the other way around.
@@ -215,7 +223,7 @@ The first published release since 0.1.0. It includes the changes made as 0.2.0 a
 - The toolbar icon and popup show the tab's status, the selected layer's path and children, and a prompt to copy for the agent.
 - `figloo-mcp pair` prints the pairing token and port to paste into the extension's options page.
 
-[Unreleased]: https://github.com/g761007/figloo/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/g761007/figloo/compare/v0.8.2...HEAD
 [0.4.1]: https://github.com/g761007/figloo/releases/tag/v0.4.1
 [0.4.0]: https://github.com/g761007/figloo/releases/tag/v0.4.0
 [0.3.2]: https://github.com/g761007/figloo/releases/tag/v0.3.2
