@@ -13,6 +13,7 @@ Agents can read the comment threads designers and PMs left in the file with `lis
 ### Changed
 
 - `inspect_nodes`, `get_visual_neighbors`, `capture`, `snapshot_layer`, `survey_frames`, `survey_thumbnails`, `export_asset`, and `export_assets` put back the right sidebar's tab and the tool you had once they are done, also after Stop. Until now they left the sidebar on Properties, and a call started in Comment mode left you on Move, since the Esc they press leaves Comment mode. They now leave Comment mode before they select layers or move the view, and go back to it and to the Comments tab at the end.
+- `capture` and `snapshot_layer` say why with `viewNote` when they could not put your view back: what Figma's screen reader mirror, the zoom label, the tool, and the selection count showed, with no names.
 - The bridge protocol is 0.5.0, for `list_comments`. A 0.8 extension and a 0.9 server, or the other way around, refuse each other with `PROTOCOL_MISMATCH`, and `get_status` says which side to update.
 
 ## [0.8.2] - 2026-12-10

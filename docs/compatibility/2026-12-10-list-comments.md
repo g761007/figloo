@@ -131,3 +131,41 @@ M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
 - 空面板時 Figma 實際顯示什麼；目前以「面板出現但沒有列」判斷。
 - 較舊的留言是否以日期（例如「Nov 12」）而非相對時間顯示。
 - 編輯權限、訪客、其他 UI 語言下的 Comments 分頁。
+
+## Comment 模式下畫面沒有還原：原因分析，2026-12-10
+
+只由程式碼分析，沒有在真實 Figma 上確認。
+
+### 畫面怎麼記下、怎麼還原
+
+- 記下：`capture`、`snapshot_layer` 與 `survey_thumbnails` 的截圖準備（`prepareCapture`）先讀使用者的選取，接著 `userView` 讀畫面。`canvasView()` 只認 mirror（`#hidden-input-activedescendant[role="main"]`）中「第一個子元素帶 `data-nodeid`」的方框；沒有這種方框時是 null，`userView` 直接回 null。有方框時，等 mirror 的縮放與縮放標籤一致，最多 1.5 秒，等不到也回 null。之後才選取目標、按 Shift+2 縮放、按 Esc。
+- T19-c 的順序：service worker 的鎖開始時記下分頁與工具，截圖準備一開始點 Move 離開 Comment 模式，然後才讀選取與畫面。所以畫面是在點 Move 之後立刻讀的。
+- 還原：`capture` 在 `finishCapture` 先還原選取（使用者沒有選取時按 Esc 清掉選取），再 `putViewBack`；`snapshot_layer` 在讀完之後同樣先還原選取再還原畫面。`putViewBack` 在沒有記下畫面時直接回 false；`restoreView` 開始時讀不到現在的畫面（`canvasView()` 為 null）也回 false。這時工具是 Move，Comment 模式要等鎖解除時才點回。
+- 和 0.8.2 比較：`view.ts`、`capture-ops.ts`、`snapshot-ops.ts`、`dom-source.ts`、`delivery.ts` 與 `putViewBack` 從 v0.8.2 到 5d83d3a 都沒有改。M4 那次（T19-a 的建置，畫面的路徑與 0.8.2 相同）從 Comment 模式開始的 `snapshot_layer` 已經沒有還原畫面（5% 變 89%）。所以 0.8.2 很可能有同樣的問題，只是沒有在 0.8.2 本身測過；0.8.2 另外還會留在 Move 與 Properties。
+
+### 可能的原因，依可能性排列
+
+1. **沒有選取時，mirror 不放任何圖層。** mirror 只放選取的圖層與它的鄰居（`get_visual_neighbors` 的實測），所以使用者沒有選取時，`canvasView()` 開始時就讀不到畫面；還原時，`restoreSelection` 清掉選取後，現在的畫面也讀不到。Comment 模式下使用者通常沒有選取（進入 Comment 模式可能會清掉選取，沒有確認）。以前的畫面還原驗證與登入版 canary 都有選取。如果是這個原因，問題和 Comment 模式本身無關，從 Move 開始、沒有選取時也會發生。
+2. **Comment 模式讓 mirror 清空或停住，點 Move 之後沒有立刻恢復。** 點 Move 之後立刻讀畫面；mirror 平常在畫面停止變動約 0.5 秒後更新，換工具會不會讓它更新不知道。
+3. **mirror 過時：在 Comment 模式下改的縮放沒有反映到 mirror。** 重測時 200% 是在 Comment 模式下用縮放選單設的，縮放標籤與 mirror 不一致會讓 `userView` 等 1.5 秒後回 null。但 `capture` 那次的起始 89% 是上一次呼叫在 Move 模式下留下的，所以這不會是唯一的原因。
+4. **有記下畫面，但還原沒有到達。** 還原時已經是 Move，wheel 事件在 Comment 模式下被吃掉的可能性低；結果會是「停在某個縮放」而不是讀不到畫面。
+5. **點 Move 後側邊欄從 Comments 換成 Properties，畫布寬度改變。** 這會讓記下的畫面略有偏差，但結果應該是 `viewRestored` true 而位置稍偏，不是 false，可能性最低。
+
+### 診斷：`viewNote`
+
+`capture` 與 `snapshot_layer` 在 `viewRestored` 為 false 時多回一個 `viewNote`，說明當時頁面的狀態，不含名稱：
+
+- `at the start, the screen reader mirror places no layer: N boxes, M layers (zoom label …, tool …, K selected)`：開始時讀不到畫面，mirror 沒有放圖層。原因 1 或 2。
+- `at the start, the screen reader mirror shows zoom …, origin … (zoom label …, …)`：mirror 有畫面，但與縮放標籤對不上。原因 3。
+- `when putting it back, the screen reader mirror places no layer: …`：開始時有畫面，還原時讀不到。原因 1 在還原這一側。
+- `the view stayed at zoom …, origin …, short of zoom …, origin …`：還原沒有到達。原因 4。
+- `there is no screen reader mirror`：設定沒有開。
+
+### 要在真實 Figma 上確認的事
+
+1. 從 Comments 與 Comment 開始呼叫 `capture`，看 `viewNote`。
+2. 從 Properties 與 Move 開始、先在畫布空白處點一下清掉選取，再呼叫 `capture`。`viewRestored` false 且 `viewNote` 是「places no layer … 0 selected」就是原因 1；true 就排除原因 1。
+3. 從 Properties 與 Move 開始、選取一個圖層，再切到 Comment 模式（點工具列的 Comment），確認仍有選取後呼叫 `capture`。true 就表示有選取時 Comment 模式不影響；false 而 note 是「places no layer」就是原因 2。
+4. 以 `orca computer` 讀無障礙樹中 role 為 main 的 mirror：分別在「Move 有選取」「Move 沒有選取」「Comment 模式」三種狀態下，記下它有沒有子項目、有幾個。這不需要呼叫 Figloo。
+
+原因 1 確認時的修正方向：在選取目標之後、縮放之前讀畫面（選取不移動畫面），並在還原空的選取之前、目標還被選取時先還原畫面。整頁截圖沒有目標，需要另外處理。
