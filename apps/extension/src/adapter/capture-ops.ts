@@ -20,18 +20,18 @@ const TOAST_TIMEOUT_MS = 4_000;
  * (2026-11-24). Other people's selection boxes are drawn in the canvas itself and stay.
  *
  * Since 2026-12-10 Figma draws comment pins in the open shadow root of `<clustered-pins>`, which a
- * document stylesheet cannot reach, and leaves the older container empty. Hiding the host hides the
- * pins too, since they inherit its visibility unless Figma sets them visible in the shadow root. The
- * older container stays in the list in case Figma still uses it somewhere. Not `display: none`, which
- * could make Figma lay the pins out again and move them after the capture.
+ * document stylesheet cannot reach, and leaves the older container empty. The shadow root's own CSS
+ * sets the pin's avatar `visibility: visible`, which overrides a hidden host, so the host gets
+ * `opacity: 0` instead: opacity applies to everything drawn inside it and no descendant can undo it.
+ * The older container stays in the list in case Figma still uses it somewhere. Not `display: none`,
+ * which could make Figma lay the pins out again and move them after the capture.
  */
 const HIDE_OVERLAYS_CSS = [
   '[data-testid="visual-bell-root"]',
   '[data-testid^="multiplayer-cursor-"]',
   '[data-testid="positioned-design-toolbelt"]',
   '[class*="comments_view--outerAnchorContainer"]',
-  "clustered-pins",
-].join(", ") + " { visibility: hidden !important; }";
+].join(", ") + " { visibility: hidden !important; } clustered-pins { opacity: 0 !important; }";
 
 export interface PendingCapture {
   token: string;

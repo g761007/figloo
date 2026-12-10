@@ -64,28 +64,29 @@ describe("what Figma draws over the canvas during a capture", () => {
 
   /**
    * Comment pins as probed on 2026-12-10, in the open shadow root of <clustered-pins> where no document
-   * stylesheet reaches; written by hand with made-up content. happy-dom carries the host's visibility into
-   * the shadow root, but ignores a stylesheet inside it, so whether Figma sets the pins visible there is
-   * left to the check on real Figma.
+   * stylesheet reaches; written by hand with made-up content. The shadow root's own style sets the pin's
+   * avatar visible, as Figma's does, so a hidden host would still show it; opacity on the host cannot be
+   * undone from inside. happy-dom ignores a stylesheet inside a shadow root, so that override is checked
+   * only by hand on real Figma; here the host's opacity is what is checked.
    */
-  it("hides comment pins drawn in the shadow root of clustered-pins, and shows them again", () => {
+  it("hides comment pins drawn in the shadow root of clustered-pins with opacity, and shows them again", () => {
     document.head.innerHTML = "";
     document.body.innerHTML = `<div class="view container-view"><canvas></canvas></div><clustered-pins data-fullscreen-intercept=""></clustered-pins>`;
     const shadow = document.querySelector("clustered-pins")!.attachShadow({ mode: "open" });
     shadow.innerHTML = [
+      `<style>.comment_cluster_elements--avatarContainer--Ab1cD { display: flex; min-width: 26px; visibility: visible }</style>`,
       `<div class="overlay" data-testid="clustered-comments-wrapper" aria-hidden="true">`,
       `<figma-pinnable-comment-pin id="0000000001" style="transform: translate3d(40px, 60px, 0px)">`,
-      `<div data-testid="pinnable-comment-pin" role="button" aria-label="Comment by Tester A"><div class="preview">Sample feedback</div></div>`,
+      `<div data-testid="pinnable-comment-pin" role="button" aria-label="Comment by Tester A">`,
+      `<div class="comment_cluster_elements--avatarContainer--Ab1cD"></div><div class="preview">Sample feedback</div></div>`,
       `</figma-pinnable-comment-pin></div>`,
     ].join("");
-    const pin = () => getComputedStyle(shadow.querySelector('[data-testid="pinnable-comment-pin"]')!).visibility;
+    const opacity = (selector: string) => getComputedStyle(document.querySelector(selector)!).opacity;
     const showOverlays = hideOverlays(document);
-    expect(visibility("clustered-pins")).toBe("hidden");
-    expect(pin()).toBe("hidden");
-    expect(getComputedStyle(shadow.querySelector(".preview")!).visibility).toBe("hidden");
+    expect(opacity("clustered-pins")).toBe("0");
+    expect(opacity("canvas")).not.toBe("0");
     expect(visibility("canvas")).not.toBe("hidden");
     showOverlays();
-    expect(visibility("clustered-pins")).not.toBe("hidden");
-    expect(pin()).not.toBe("hidden");
+    expect(opacity("clustered-pins")).not.toBe("0");
   });
 });
