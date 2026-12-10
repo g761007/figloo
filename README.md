@@ -157,7 +157,7 @@ Start with `get_status`: ask the agent to call it, and its `hint` says what to f
 
 ## Privacy and security
 
-Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Comments are other people's words with their names: `list_comments` hands them to the agent, `authors: false` leaves the names out, and Figloo saves none of them. Snapshots stay in `~/.figloo/snapshots/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
+Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Comments are other people's words with their names: `list_comments` hands them to the agent, `authors: false` leaves the names out, and Figloo saves none of them. Snapshots stay in `~/.figloo/snapshots/` and surveys in `~/.figloo/surveys/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
 
 ## Status and roadmap
 

@@ -159,7 +159,7 @@ Codex 另外需要在 `~/.codex/config.toml` 註冊 MCP 伺服器，見[在 agen
 
 ## 隱私與安全
 
-Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。留言是別人寫的文字，附有他們的姓名：`list_comments` 會把它們交給 agent，`authors: false` 不回傳姓名，Figloo 也不存任何留言。快照存在 `~/.figloo/snapshots/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
+Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。留言是別人寫的文字，附有他們的姓名：`list_comments` 會把它們交給 agent，`authors: false` 不回傳姓名，Figloo 也不存任何留言。快照存在 `~/.figloo/snapshots/`，盤點存在 `~/.figloo/surveys/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
 
 ## 狀態與 Roadmap
 
