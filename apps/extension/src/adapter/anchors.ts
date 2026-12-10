@@ -30,6 +30,9 @@ export const UI_ANCHORS = {
   mirror: { selector: '#hidden-input-activedescendant[role="main"]', tier: "semantic", use: "where layers are on screen", optional: true },
   expandUi: { selector: 'button[aria-label^="Expand UI"]', tier: "fragile", use: "telling that the UI is minimized", optional: true },
   guestSignIn: { selector: '[data-testid="google-btn"]', tier: "stable", use: "telling a guest session", optional: true },
+  commentsPanel: { selector: '[aria-label="Comments panel"]', tier: "fragile", use: "the Comments panel list_comments reads, once its tab is open", optional: true },
+  commentRow: { selector: "button[data-card-main-action]", tier: "fragile", use: "each thread in the Comments panel", optional: true },
+  commentPins: { selector: "clustered-pins", tier: "fragile", use: "the comment pins screenshots hide", optional: true },
 } as const satisfies Record<string, UiAnchor>;
 
 export type AnchorName = keyof typeof UI_ANCHORS;

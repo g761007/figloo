@@ -118,20 +118,71 @@ export class ExplorerCore {
     }
   }
 
-  /** The inspection panel lives in the Properties tab of the right sidebar, which guests do not have. */
-  async showPropertiesTab(): Promise<void> {
+  /**
+   * Switches the right sidebar to the tab named `name` and returns how to switch back to the tab the
+   * user had, which does nothing when that was already `name`, or when the user has since left `name`.
+   * Null when the sidebar has no such tab. `holds` names what the tab shows, for the error messages.
+   */
+  async showSidebarTab(name: string, holds: string): Promise<(() => Promise<boolean>) | null> {
     const sidebar = inspectionRoot(this.doc);
     if (!sidebar) {
       const guest = this.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
-      throw new OpError(
-        "UI_NOT_READY",
-        guest ? "Figma is not showing the inspection panel; guest sessions have none, so sign in to Figma" : "Figloo cannot find Figma's right sidebar, which holds the inspection panel; Figma may have changed its UI",
-      );
+      throw new OpError("UI_NOT_READY", guest ? `Figma is not showing ${holds}; guest sessions have none, so sign in to Figma` : `Figloo cannot find Figma's right sidebar, which holds ${holds}; Figma may have changed its UI`);
     }
-    const tab = [...sidebar.querySelectorAll('[role="tab"]')].find((el) => /Properties/.test(el.textContent ?? ""));
-    if (!tab || tab.getAttribute("aria-selected") === "true") return;
+    const tabs = () => [...(inspectionRoot(this.doc)?.querySelectorAll('[role="tab"]') ?? [])];
+    const label = (el: Element) => el.textContent?.trim() ?? "";
+    const selected = (el: Element | undefined) => el?.getAttribute("aria-selected") === "true";
+    const target = () => tabs().find((el) => label(el).includes(name));
+    const tab = target();
+    if (!tab) return null;
+    const all = tabs();
+    const previous = all.find((el) => selected(el));
+    if (selected(tab)) return async () => true;
+    const previousLabel = previous ? label(previous) : null;
+    const previousIndex = previous ? all.indexOf(previous) : -1;
+    await this.clickTab(tab);
+    return async () => {
+      // Figma may draw the tabs anew, so they are found again; a user who left the tab chose where to be.
+      if (previousLabel === null || !selected(target())) return previousLabel === null;
+      const now = tabs();
+      const back = now.find((el) => label(el) === previousLabel) ?? now[previousIndex];
+      if (!back) return false;
+      await this.clickTab(back);
+      return selected(back);
+    };
+  }
+
+  private async clickTab(tab: Element): Promise<void> {
     synthesizeClick(tab);
     for (let i = 0; i < 30 && tab.getAttribute("aria-selected") !== "true"; i += 1) await sleep(50);
+  }
+
+  /**
+   * The inspection panel lives in the Properties tab of the right sidebar, which guests do not have.
+   * The first switch in an operation remembers the user's tab, which restoringSidebarTab goes back to.
+   */
+  async showPropertiesTab(): Promise<void> {
+    const back = await this.showSidebarTab("Properties", "the inspection panel");
+    if (back && !this.sidebarTabBack) this.sidebarTabBack = back;
+  }
+
+  /** Where showPropertiesTab found the user, until the operation ends. */
+  private sidebarTabBack: (() => Promise<boolean>) | null = null;
+
+  /** Runs an operation that may switch to the Properties tab, and switches back to the user's tab once it ends, Stop or not. */
+  async restoringSidebarTab<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } finally {
+      await this.restoreSidebarTab();
+    }
+  }
+
+  /** Switches back to the tab showPropertiesTab found the user on; best effort. */
+  async restoreSidebarTab(): Promise<void> {
+    const back = this.sidebarTabBack;
+    this.sidebarTabBack = null;
+    await back?.().catch(() => false);
   }
 
   /** The Properties tab for operations that read the inspection panel, which editors do not get. */

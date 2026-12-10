@@ -34,8 +34,12 @@ export async function prepareExport(core: ExplorerCore, params: ExportParams): P
   const identity = core.checkExpected(params.expect);
   learnParents(core.index, params.known ?? []);
   if (core.doc.hidden) throw new OpError("TAB_IN_BACKGROUND", BACKGROUND_MESSAGE);
-  await core.showInspectionPanel();
+  // An earlier export still waiting ends first, which also switches back to the user's sidebar tab.
   if (core.pendingExport) await finishExport(core, core.pendingExport.token, 0, 0);
+  await core.showInspectionPanel().catch(async (error: unknown) => {
+    await core.restoreSidebarTab();
+    throw error;
+  });
   const files: CapturedFile[] = [];
   const notes: string[] = [];
   const onMessage = (event: MessageEvent) => {
@@ -121,17 +125,22 @@ export async function prepareExport(core: ExplorerCore, params: ExportParams): P
     return { identity, ...value };
   } catch (error) {
     core.win.removeEventListener("message", onMessage);
+    await core.restoreSidebarTab();
     throw error;
   }
 }
 
 /**
- * Waits up to `waitMs` for `expected` captured files, then removes the temporary setting and
- * reselects. Stop ends the wait at once; `stopped` says so.
+ * Waits up to `waitMs` for `expected` captured files, then removes the temporary setting,
+ * reselects, and switches back to the user's sidebar tab. Stop ends the wait at once; `stopped` says so.
  */
 export async function finishExport(core: ExplorerCore, token: string, expected: number, waitMs: number): Promise<{ files: CapturedFile[]; notes: string[]; userSelectionRestored: boolean; stopped: boolean }> {
   const pending = core.pendingExport;
   if (!pending || pending.token !== token) return { files: [], notes: [], userSelectionRestored: false, stopped: false };
+  return core.restoringSidebarTab(() => finishPending(core, pending, expected, waitMs));
+}
+
+async function finishPending(core: ExplorerCore, pending: PendingExport, expected: number, waitMs: number): Promise<{ files: CapturedFile[]; notes: string[]; userSelectionRestored: boolean; stopped: boolean }> {
   const deadline = Date.now() + waitMs;
   // Figma may pack several files into one ZIP, which then holds all of them.
   const zipped = () => pending.files.some((file) => file.mimeType === "application/zip" || /\.zip$/i.test(file.name));
