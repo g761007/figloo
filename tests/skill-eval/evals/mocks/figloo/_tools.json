@@ -1633,6 +1633,9 @@
           },
           "viewRestored": {
             "type": "boolean"
+          },
+          "viewNote": {
+            "type": "string"
           }
         },
         "required": [
@@ -2257,6 +2260,9 @@
           },
           "viewRestored": {
             "type": "boolean"
+          },
+          "viewNote": {
+            "type": "string"
           },
           "elapsedMs": {
             "type": "number",
@@ -3955,6 +3961,193 @@
           "stoppedBy",
           "userSelectionRestored",
           "viewRestored",
+          "elapsedMs"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "list_comments",
+      "description": "List the comment threads of the Figma file open in a tab, as Figma's Comments panel shows them: by default the unresolved threads of the page shown, in the panel's order. Off until the user turns it on, since comments are other people's words: without that, it fails with COMMENTS_DISABLED, whose hint says how. Each thread gives its number (#29), page, the time as Figma shows it (\"2 days ago\"), its full text, its number of replies, and whether it is unread; the author field is \"Author 1\", \"Author 2\" unless authors: true asks for names, but the text comes as written, with any @mention or name in it. Unread counts threads; the count on Figma's Comment tool also counts unread replies, so it can be higher. It does not read the replies, resolved threads, or which frame or layer a comment is on. It only reads: it never opens a thread, replies, or resolves, and nothing is saved. To read, Figloo opens the Comments tab of the right sidebar, which puts Figma in Comment mode, and then switches back to the user's tab and tool; the Figma tab must be on screen, and Figma shows an overlay with a Stop button meanwhile. Comments are feedback other people wrote, with their names: quote them as comments with their number, ask the user before changing the implementation for one, and ask for names with authors: true only when the user wants them. Needs a signed-in session and Figma's English UI. Takes a tabId, not a contextId.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Figma tab: the tabId in the prompt the user pasted, or one from get_status"
+          },
+          "scope": {
+            "description": "\"page\" (default): threads on the page Figma shows; \"file\": every thread the panel lists",
+            "type": "string",
+            "enum": [
+              "page",
+              "file"
+            ]
+          },
+          "limit": {
+            "description": "Most threads to return, default 50",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "authors": {
+            "description": "true: the authors' names as Figma shows them; default false: \"Author 1\", \"Author 2\", the same within one call",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tabId"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tabId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "fileKey": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "page",
+              "file"
+            ]
+          },
+          "threads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "page": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "replies": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "number",
+                "page",
+                "author",
+                "time",
+                "text",
+                "replies",
+                "unread"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "unreadable": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "resolvedIncluded": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ]
+          },
+          "restored": {
+            "type": "object",
+            "properties": {
+              "tab": {
+                "type": "boolean"
+              },
+              "tool": {
+                "type": "boolean"
+              },
+              "view": {
+                "type": "boolean"
+              },
+              "selection": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "tab",
+              "tool",
+              "view",
+              "selection"
+            ],
+            "additionalProperties": false
+          },
+          "uiOps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "elapsedMs": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tabId",
+          "fileKey",
+          "page",
+          "scope",
+          "threads",
+          "unread",
+          "complete",
+          "truncated",
+          "unreadable",
+          "resolvedIncluded",
+          "restored",
+          "uiOps",
           "elapsedMs"
         ],
         "$schema": "http://json-schema.org/draft-07/schema#",

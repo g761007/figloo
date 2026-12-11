@@ -8,7 +8,8 @@
 // Needs `pnpm build`, Playwright's Chromium, a profile signed in once with tests/canary/login.mjs
 // (FIGLOO_CANARY_PROFILE, default ~/.figloo/canary-profile) whose account has "Adapt content for screen
 // readers" on, and FIGLOO_CANARY_FIGMA_URL, set or in tests/integration/.env.local: a file the account can
-// only view, linked to the frame to snapshot (node-id), which must hold a layer with export settings.
+// only view, linked to the frame to snapshot (node-id), which must hold a layer with export settings. Its
+// comments, if it has any, are read too: list_comments is checked only for what always holds.
 // Exits with 1 when a check fails and 2 when it is not set up.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -55,7 +56,8 @@ let context = null;
 const started = Date.now();
 try {
   const port = await freePort();
-  writeFileSync(join(configDir, "config.json"), JSON.stringify({ token: TOKEN, port }));
+  // list_comments is off by default; the canary's own config turns it on.
+  writeFileSync(join(configDir, "config.json"), JSON.stringify({ token: TOKEN, port, comments: true }));
   client = new Client({ name: "figloo-canary", version: "0" });
   await client.connect(
     new StdioClientTransport({
@@ -151,6 +153,32 @@ try {
 
   const neighbors = await call("get_visual_neighbors", { contextId: anchored.contextId, ref: refs[1] });
   log(`visual neighbors of ${refs[1]}: ${neighbors.neighbors.length} placed, ${neighbors.unplaced.length} unplaced`);
+
+  // list_comments: comments change with real work, so only what always holds is checked, and only counts are printed.
+  const ui = () =>
+    figma.evaluate(() => {
+      // The Comment button on screen: Figma's toolbar also holds aria-hidden copies of its buttons, the first before it.
+      const tool = [...document.querySelectorAll('button[aria-pressed][aria-label^="Comment"]')].find((el) => el.closest('[aria-hidden="true"]') === null);
+      const label = tool?.getAttribute("aria-label") ?? null;
+      const tab = document.querySelector('[role="region"][aria-label="Right sidebar"] [role="tab"][aria-selected="true"]');
+      return { unread: label === null ? null : Number(/\((\d+) unread\)/.exec(label)?.[1] ?? 0), tab: tab?.textContent?.trim() ?? null, commentMode: tool?.getAttribute("aria-pressed") === "true" };
+    });
+  const before = await ui();
+  const inFile = await call("list_comments", { tabId: tab.tabId, scope: "file", limit: 200, authors: false });
+  const after = await ui();
+  if (inFile.threads.length === 0) {
+    log("list_comments: skipped, the file has no comments");
+  } else {
+    const onPage = await call("list_comments", { tabId: tab.tabId, authors: false });
+    log(`list_comments: file ${inFile.threads.length} threads, ${inFile.unread} unread, page ${onPage.threads.length}, toolbar unread ${before.unread} then ${after.unread}, complete=${inFile.complete}, unreadable=${inFile.unreadable}`);
+    assert(inFile.unreadable === 0 && onPage.unreadable === 0, "every thread in the Comments panel was read");
+    assert(onPage.threads.length <= inFile.threads.length, "the page has no more threads than the file");
+    // The toolbar's N counts unread replies too (M4, 2026-12-10), so it is an upper bound, not the thread count.
+    if (inFile.complete && !inFile.truncated && before.unread !== null) assert(inFile.unread <= before.unread, `unread threads (${inFile.unread}) are at most the toolbar's unread count (${before.unread})`);
+    assert(after.unread === before.unread, "reading marked no thread read: the toolbar's unread count is unchanged");
+  }
+  assert(Object.values(inFile.restored).every(Boolean), `list_comments put everything back (${JSON.stringify(inFile.restored)})`);
+  assert(after.tab === before.tab && after.commentMode === before.commentMode, "the sidebar tab and Comment mode are as before list_comments");
 
   log(`PASS in ${Math.round((Date.now() - started) / 1000)} s`);
 } catch (error) {

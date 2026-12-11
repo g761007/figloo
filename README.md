@@ -5,8 +5,8 @@
 <h1 align="center">Figloo</h1>
 
 <p align="center">
-  <strong>Let your coding agent read the Figma design you have open, with view access.</strong><br>
-  A Chrome extension and a local MCP server for Claude Code and Codex. No Figma API token, no Dev seat, no monthly quota.
+  <strong>A helper for engineers: turn the Figma design you have open into faithful code.</strong><br>
+  A Chrome extension and a local MCP server for Claude Code and Codex. When you ask, your coding agent reads the Figma tab you already have open, with your own view access, and builds from the design's exact values instead of guessing from a screenshot.
 </p>
 
 <p align="center">
@@ -18,18 +18,18 @@
 
 <p align="center">English | <a href="README.zh-TW.md">繁體中文</a></p>
 
-Select a screen in Figma, paste one line into your coding agent, and it builds the page from the real design: the exact spacing, colors, and text styles, your project's own tokens and components, and the icons exported into your repository. Figloo reads what Figma's web UI shows in your browser tab, so view access to the file is all you need. It may move the view and the selection while it reads, and puts them back, but it never edits the design.
+Figloo is built to help engineers who turn Figma designs into code. Select a screen in Figma, paste one line into your coding agent, and it builds the page from the real design: the exact spacing, colors, and text styles, your project's own tokens and components, and the icons exported into your repository. You spend less time measuring values by eye and going back and forth over details. Figloo is a local helper: when you ask your agent, it reads what Figma's web UI shows in the browser tab you have open, with the view access you already have to the file. It may move the view and the selection while it reads, and puts them back, but it never edits the design. Before you use it, read [Terms and account risk](#terms-and-account-risk).
 
 ## Why Figloo
 
-- **View access is enough.** Figma's REST API and its official MCP server set their limits by seat: a View or Collab seat gets up to 6 calls a month ([REST API](https://developers.figma.com/docs/rest-api/rate-limits), [MCP server](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/), as of October 2026). Figloo reads the tab you already have open, so it needs no token or paid seat, and it has no monthly quota.
-- **Exact values, not guesses from a screenshot.** Sizes and sizing modes, auto layout, padding, gaps, corner radii, colors, borders, shadows, text styles, component properties, and the Figma variables behind them, exactly as Figma's inspection panel shows them.
-- **It speaks your codebase.** `map_tokens` puts every color, text style, spacing value, and radius of a design next to the tokens and components your project already has, for web, iOS, Android, and Flutter projects.
+- **Works from the design you are looking at.** Figloo reads the design in your own signed-in browser tab, on your request, and only what your access to the file already shows you.
+- **Exact values, so you are not measuring a screenshot.** Sizes and sizing modes, auto layout, padding, gaps, corner radii, colors, borders, shadows, text styles, component properties, and the Figma variables behind them, exactly as Figma's inspection panel shows them.
+- **Code in your project's own terms.** `map_tokens` puts every color, text style, spacing value, and radius of a design next to the tokens and components your project already has, for web, iOS, Android, and Flutter projects, and the agent asks you about the near and missing ones.
 - **Built for whole screens.** A snapshot reads a screen of up to 2,000 layers, about 40 seconds for 600, and saves it, so the agent looks values up, summarizes them, and compares versions without touching Figma again.
 - **It starts from what you point at.** The agent begins at the layers you selected, and every call reads a bounded part of the file instead of scanning all of it.
 - **Local.** There is no Figloo server or account, and the bridge listens only on `127.0.0.1`. See [Privacy and security](#privacy-and-security).
 
-If your team has Dev or Full seats, Figma's own MCP server reads the file directly and is the more direct route. Figloo is for engineers with view access who want their coding agent to work from the design in front of them.
+Figma's own [MCP server](https://developers.figma.com/docs/figma-mcp-server/) and [REST API](https://developers.figma.com/docs/rest-api/) are Figma's supported ways for tools to read files; what they offer depends on your Figma plan and seat. Figloo is an unofficial helper for engineers who want their coding agent to work from the design they have open in the browser.
 
 ## How it works
 
@@ -100,6 +100,7 @@ Setting up takes four steps: load the extension, register the MCP server with yo
 | **Read the design** | |
 | `inspect_nodes` | Everything the inspection panel shows for up to 5 layers, including the Figma variables values are bound to. |
 | `capture` | A screenshot of a layer or the whole page. |
+| `list_comments` | Off until you turn it on. The comment threads on the page or in the file, as Figma's Comments panel shows them: number, time, full text, how many replies, and whether unread, with the author field as "Author 1", "Author 2" unless the agent asks for names; the text is passed as it is, @mentions and names in it included. Replies, resolved threads, and which frame a comment is on are not read. |
 | **Survey many frames** | |
 | `survey_frames` | An overview of every frame on a page or in the sections you pick, without reading their inspection panels: sizes, layer counts, flows by name, the notes on the canvas, shared components, and what is worth a look. About 30 seconds for 70 frames. |
 | `survey_thumbnails` | The frames of a survey on numbered contact sheets, 12 to an image. |
@@ -118,6 +119,7 @@ Good to know:
 
 - Figma applies selection, zoom, and page changes only while its tab is visible, so keep the Figma tab beside your agent window. Reading pages and the selection works from a background tab; the tools that need the tab on screen say so with `TAB_IN_BACKGROUND`, and a snapshot pauses until the tab is back.
 - The tools select layers one after another, and `capture`, `snapshot_layer`, and `survey_thumbnails` zoom the view. Your selection is put back afterwards, and so are the zoom and the place on the canvas when "Adapt content for screen readers" is on.
+- The tools that read the inspection panel switch the right sidebar to Properties, and `list_comments` switches it to Comments, which puts Figma in Comment mode; both switch back to your tab and tool when they are done. `list_comments` and this switching back have been verified only with view access.
 - With several Figma tabs open, the prompt from the popup names its tab; without it, `get_status` asks the agent to check with you which file to use.
 
 ## Toolbar icon and popup
@@ -153,9 +155,18 @@ Codex also needs the MCP server registered in `~/.codex/config.toml`, as shown i
 
 Start with `get_status`: ask the agent to call it, and its `hint` says what to fix, while each tab lists the limitations it has and what to do about them. Outside an agent session, `figloo-mcp doctor` checks Node.js, the config file, and who holds the port. [docs/troubleshooting.md](docs/troubleshooting.md) lists where else to look and the common problems, from `DISCONNECTED` to `BUSY`.
 
+## Terms and account risk
+
+Figloo automates Figma's web UI in your browser on your behalf. Read this before you use it. It is not legal advice.
+
+- Figma's [Acceptable Use Policy](https://www.figma.com/legal/aup/) (effective 2026-12-07) does not allow accessing Figma or Figma content programmatically without Figma's written permission. Figloo does not have that permission, and it works by automating Figma's web UI, so using it may conflict with Figma's terms.
+- Under Figma's [Terms of Service](https://www.figma.com/legal/tos/) (section 2.4(b), effective 2026-12-07), what an AI agent does on your behalf counts as your own action. Any risk to your Figma account is yours.
+- Organization and Enterprise accounts are also governed by your company's agreement with Figma. Check with your Figma admin before you use Figloo with them.
+- What Figloo reads goes to your coding agent and its model provider: layer names, text, values, and screenshots, and, from 0.9, comments other people wrote, once you turn `list_comments` on. Check that provider's data retention and model training settings.
+
 ## Privacy and security
 
-Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Snapshots stay in `~/.figloo/snapshots/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
+Figloo runs on your machine. The MCP server listens only on `127.0.0.1` and accepts only the Figloo extension, identified by its pinned ID and the pairing token. Figloo has no server or account of its own, and it hands design content only to the agent that called the tool; what the agent does with it, such as sending it to its model provider, is up to the agent. Comments are other people's words with their names, so `list_comments` is off until you add `"comments": true` to `~/.figloo/config.json`; once on, it replaces only the author field with "Author 1", "Author 2" unless the agent asks for names with `authors: true`. The comment text goes to the agent, and so to its model provider, as it is, including any @mention or name someone typed, and so do the page names. Figloo saves none of it. Snapshots stay in `~/.figloo/snapshots/` and surveys in `~/.figloo/surveys/`. [SECURITY.md](SECURITY.md) has the details and how to report a vulnerability.
 
 ## Status and roadmap
 

@@ -1,0 +1,105 @@
+<!doctype html>
+<!--
+  Hand-written Figma Comments panel for list_comments' unit tests, with placeholder data only. It follows
+  the probe of 2026-12-10 (signed-in, view-only session, English UI, Dia): the accessibility tree of the
+  panel and its rows, and the DOM notes on the cards (docs/plans/2026-12-10-list-comments.md, "探查結果").
+  No full structure dump was exported then, so the wrappers between a card and its texts, and the class
+  hashes, are guesses; only the card class prefix, the row button, its label, and the order of the texts
+  were observed. The state shown is the Comments tab open; the tests start from the Properties tab.
+  Every text and label must use the placeholder vocabulary that apps/extension/test/comments.test.ts checks.
+
+  Rows: #31 and #30 on Page 1, #29 on Page 2, #28 on Page 1 with a long text cut short on screen, #27 on
+  Page 1 with replies and images in a footer Figloo knows by its class, #26 on Page 2 with a footer it knows
+  only by its words, as the thread M4 misread on real Figma (2026-12-10), and one row whose card lacks the
+  "#n · page" line, which Figloo cannot read. #25 on Page 2 has a numbered list and words split over inline
+  elements with a space of its own between them, as two threads the M4 retest misread.
+-->
+<html lang="en">
+  <body>
+    <div role="toolbar" aria-label="Editor">
+      <button aria-label="Move" aria-pressed="false"></button>
+      <button aria-label="Hand tool" aria-pressed="false"></button>
+      <button aria-label="Comment (2 unread)" aria-pressed="true"></button>
+    </div>
+    <div data-testid="PagesRowWrapper"><button aria-current="page">Page 1</button></div>
+    <div data-testid="PagesRowWrapper"><button>Page 2</button></div>
+    <div role="region" aria-label="Right sidebar">
+      <div role="tablist">
+        <button role="tab" aria-selected="true">Comments</button>
+        <button role="tab" aria-selected="false">Properties</button>
+      </div>
+      <div aria-label="Comments panel" class="comments_panel--root--Ab3xY">
+        <input type="search" aria-label="Search for comments" placeholder="Search for comments" />
+        <button aria-label="Sort/Filter" aria-haspopup="true"></button>
+        <button aria-label="Settings" aria-haspopup="true"></button>
+        <div class="comments_panel--scroller--Qw12e" style="overflow-y: auto; height: 600px">
+          <div style="position: relative; height: 1200px">
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 0px; left: 0px; width: 100%; height: 130px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 1, Unread comment thread, 3 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#31 · Page 1</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester A</span><span></span><span>2 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 1</p><p>Sample feedback 2</p></div>
+              <div class="comments_row_presentation--replies--Rp5sK"><span>3 replies</span></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 140px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample list intro, 1 reply"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#30 · Page 1</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span></span><span>1 week ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ">
+                <p>Sample list intro</p>
+                <ul><li>Sample item 1</li><li>Sample item <strong>2</strong></li></ul>
+              </div>
+              <div class="comments_row_presentation--replies--Rp5sK"><span>1 reply</span></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 300px; left: 0px; width: 100%; height: 110px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 3, 0 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#29 · Page 2</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester A</span><span></span><span>3 weeks ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 3</p></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 420px; left: 0px; width: 100%; height: 130px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester C, Sample long feedback that goes on, Unread comment thread, 0 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#28 · Page 1</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester C</span><span></span><span>just now</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ" style="display: -webkit-box; -webkit-line-clamp: 3; overflow: hidden">
+                <p>Sample long feedback that goes on and on and on and on and on and on and on and on and on and on and on and on to the end 4</p>
+              </div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 560px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample feedback 27, 2 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#27 · Page 1</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span></span><span>4 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 27</p><div><img alt="" /><img alt="" /></div></div>
+              <div class="comments_row_presentation--footer--Ft8pQ"><span>2 replies</span><span>·</span><span>2 images</span></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 720px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester A, Sample feedback 26, 1 reply"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#26 · Page 2</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester A</span><span></span><span>5 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 26</p><div><img alt="" /><img alt="" /><img alt="" /></div></div>
+              <div><div>1 reply</div><div>3 images</div></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 880px; left: 0px; width: 100%; height: 150px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester C, Sample feedback 25, 0 replies"></button>
+              <div class="comments_row_presentation--avatar--Av1aT" aria-hidden="true"></div>
+              <div class="comments_row_presentation--meta--Mt4eR"><span>#25 · Page 2</span></div>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester C</span><span></span><span>6 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p><span>Sample feedback 25</span> <a>Sample link</a></p><p><span>Sample first</span> <span>Sample second</span></p><ol><li>Sample step 1</li><li>Sample step <em>2</em></li></ol></div>
+            </div>
+            <div class="comments_row_presentation--cardRoot--Zx9cV" style="position: absolute; top: 1040px; left: 0px; width: 100%; height: 100px">
+              <button data-card-main-action="true" aria-label="Select comment by Tester B, Sample feedback 5, 2 replies"></button>
+              <div class="comments_row_presentation--byline--By7xW"><span>Tester B</span><span>5 days ago</span></div>
+              <div class="comments_row_presentation--body--Bd2qZ"><p>Sample feedback 5</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

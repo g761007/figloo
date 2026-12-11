@@ -104,9 +104,29 @@ describe("the comments structure dump", () => {
     expect(dump.rows[0].texts).toEqual(["<#n · page:13>", "<text:15>", "<time>", "<text:18>", "<text:13>", "<replies:3 replies>"]);
   });
 
+  it("leaves the whole panel tree out by default, giving the first two cards and the elements above them instead", () => {
+    page();
+    const small = run().printed;
+    const dump = JSON.parse(small);
+    expect(dump).toMatchObject({ fullPanel: false, panel: null });
+    expect(dump.cards).toHaveLength(2);
+    expect(dump.cards[0].class).toBe("comments_row_presentation--cardRoot--Zx9cV <len:14>");
+    expect(dump.panelToFirstCard.map((el: { class?: string; tag: string }) => el.class ?? el.tag)).toEqual(["comments_panel--scroller--Qw12e", "div"]);
+    for (const sentinel of SENTINELS) expect(small).not.toContain(sentinel);
+    (window as unknown as { figlooDumpPanel?: boolean }).figlooDumpPanel = true;
+    try {
+      expect(small.length).toBeLessThan(run().printed.length);
+    } finally {
+      delete (window as unknown as { figlooDumpPanel?: boolean }).figlooDumpPanel;
+    }
+  });
+
   it("keeps the structure a fixture copies: classes, fixed attribute values, positions, and the shadow root", () => {
     page();
+    (window as unknown as { figlooDumpPanel?: boolean }).figlooDumpPanel = true;
     const dump = JSON.parse(run().printed);
+    delete (window as unknown as { figlooDumpPanel?: boolean }).figlooDumpPanel;
+    expect(dump.fullPanel).toBe(true);
     const card = dump.panel.children[1].children[0].children[0];
     expect(card.class).toBe("comments_row_presentation--cardRoot--Zx9cV <len:14>");
     expect(card.attrs.style).toEqual({ position: "absolute", top: "0px", "background-image": expect.stringMatching(/^<len:\d+>$/) });

@@ -22,6 +22,8 @@ export interface ServerDeps {
   surveys?: SurveyStore;
   /** Clock for the tools' time budgets. */
   now?: () => number;
+  /** Whether list_comments is on; the config file's "comments" setting by default. */
+  commentsEnabled?: () => boolean;
 }
 
 export function createServer(deps: ServerDeps): McpServer {
@@ -47,6 +49,7 @@ export function createServer(deps: ServerDeps): McpServer {
     log: deps.log ?? ((message) => console.error(`[figloo] ${message}`)),
     ...(deps.root ? { root: deps.root } : {}),
     ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.commentsEnabled ? { commentsEnabled: deps.commentsEnabled } : {}),
     snapshots: deps.snapshots ?? new SnapshotStore(join(configDir(), "snapshots")),
     surveys: deps.surveys ?? new SurveyStore(join(configDir(), "surveys")),
   });

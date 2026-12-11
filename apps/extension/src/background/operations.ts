@@ -1,4 +1,4 @@
-import { CaptureParamsSchema, ExplorePageParamsSchema, ExportRequestSchema, InspectParamsSchema, ListNeighborsParamsSchema, SnapshotParamsSchema, SurveyParamsSchema, SurveyThumbnailsParamsSchema, VisualNeighborsParamsSchema, type TabOpResponse } from "@figloo/protocol";
+import { CaptureParamsSchema, ExplorePageParamsSchema, ExportRequestSchema, InspectParamsSchema, ListCommentsParamsSchema, ListNeighborsParamsSchema, SnapshotParamsSchema, SurveyParamsSchema, SurveyThumbnailsParamsSchema, VisualNeighborsParamsSchema, type TabOpResponse } from "@figloo/protocol";
 import { MAX_RECENT_ERRORS, type RecentError } from "../diagnostics.js";
 import { parseFigmaUrl } from "../figma-url.js";
 import { send } from "./connection.js";
@@ -24,7 +24,8 @@ export async function handleRequest(id: string, op: string, tabId?: number, para
       case "visual_neighbors":
       case "snapshot_layer":
       case "survey_frames":
-      case "survey_thumbnails": {
+      case "survey_thumbnails":
+      case "list_comments": {
         const reply = await runInTab(tabId, op, params);
         if (!reply.ok) recordError(op, reply.error?.code ?? "INTERNAL");
         send(reply.ok ? { type: "response", id, ok: true, result: reply.result } : { type: "response", id, ok: false, error: reply.error });
@@ -95,4 +96,5 @@ const PARAM_SCHEMAS: Record<string, { safeParse(value: unknown): { success: bool
   snapshot_layer: SnapshotParamsSchema,
   survey_frames: SurveyParamsSchema,
   survey_thumbnails: SurveyThumbnailsParamsSchema,
+  list_comments: ListCommentsParamsSchema,
 };

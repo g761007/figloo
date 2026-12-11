@@ -157,7 +157,7 @@ async function takeCapture(
     const wholePage = CaptureParamsSchema.safeParse(params).data?.ref === null;
     const { crop, ...image } = await timings.time("capture.crop", async () => cropCapture(dataUrl, wholePage ? await trimToContent(dataUrl, plan.crop, plan.viewport) : plan.crop, plan.viewport));
     const finished = await timings.time("capture.finish", () => sendToTab(tabId, "finish_capture", { token: plan.token, keepView }));
-    const done = finished.ok ? (finished.result as { userSelectionRestored?: boolean; viewRestored?: boolean; interrupted?: boolean } | undefined) : undefined;
+    const done = finished.ok ? (finished.result as { userSelectionRestored?: boolean; viewRestored?: boolean; viewNote?: string; interrupted?: boolean } | undefined) : undefined;
     const result: CaptureResult = {
       identity: plan.identity,
       image: { ...image, mimeType: "image/jpeg" },
@@ -166,6 +166,7 @@ async function takeCapture(
       zoom: plan.zoom,
       userSelectionRestored: done?.userSelectionRestored === true,
       viewRestored: done?.viewRestored === true,
+      ...(done?.viewRestored !== true && done?.viewNote ? { viewNote: done.viewNote } : {}),
       elapsedMs: Date.now() - started,
     };
     return { response: { ok: true, result }, interrupted: done?.interrupted === true, dataUrl, plan, timings };
@@ -212,6 +213,8 @@ async function takeSnapshot(tabId: number, params: unknown): Promise<TabOpRespon
   if (!read.ok) return read;
   const result = SnapshotReadResultSchema.parse(read.result);
   const elapsedMs = Date.now() - started;
+  // A view the capture could not read at the start says more than the read's own note about it.
+  if (!result.viewRestored && shot.plan?.view === null && shot.plan.viewNote) result.viewNote = shot.plan.viewNote;
   if (result.status === "too_large") return { ok: true, result: { ...result, elapsedMs } };
   const timings = shot.timings ?? new Timings();
   timings.add("read", readMs);

@@ -3,12 +3,13 @@ import { MAX_ANCHORS } from "@figloo/protocol";
 import { parseFigmaUrl } from "../figma-url.js";
 import { parseSelectedCount } from "../probe.js";
 import { UI_ANCHORS } from "./anchors.js";
-import { DomRowSource, synthesizeClick } from "./dom-source.js";
+import { DomRowSource } from "./dom-source.js";
 import { inspectionHeader, inspectionRoot, inspectionSignature, showsDesignPanel } from "./inspect.js";
 import { DEFAULT_LIMITS, MAX_NAME_LENGTH, OpError, STOPPED_MESSAGE, normalized, sleep, translate, watchForUser, type RunLimits, type UserSelection, type UserWatch } from "./operation.js";
 import { ReadingOverlay } from "./overlay.js";
 import { layersPanel, type Row } from "./row.js";
 import { LayerTree, StopExploration, type IndexEntry, type Page } from "./tree.js";
+import { MIRROR_WAIT_MS, clickTab, leaveCommentMode, pressedTool, readUiState, restoreUiState, type UiState } from "./ui-state.js";
 import { restoreView } from "./view.js";
 import type { PendingCapture } from "./capture-ops.js";
 import type { PendingExport } from "./export-ops.js";
@@ -90,16 +91,31 @@ export class ExplorerCore {
     return identity;
   }
 
+  /** How the last step that left Comment mode ended, for viewNote; null when no step had to. */
+  leftCommentMode: "left" | "no mirror" | "stuck" | null = null;
+
+  /** Why the last putViewBack returned false, for viewNote; null after it put the view back. */
+  viewNote: string | null = null;
+
   /** Puts the user's view back, unless they used Figma since, the tab is in the background, or another operation runs. */
   async putViewBack(view: CanvasView | null, user: UserWatch): Promise<boolean> {
-    if (!view || user.interrupted() || this.doc.hidden || this.running) return false;
+    const fail = (note: string) => {
+      this.viewNote = note;
+      return false;
+    };
+    this.viewNote = null;
+    if (!view) return fail("Figloo had no view of the user's to put back");
+    if (user.interrupted()) return fail("the user used Figma meanwhile");
+    if (this.doc.hidden) return fail("the tab was in the background");
+    if (this.running) return fail("another Figloo operation was running");
     const source = new DomRowSource(this.doc);
     const canvas = source.canvasRect();
-    if (!canvas) return false;
+    if (!canvas) return fail("the canvas was not found");
     const center = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+    if (!source.canvasView()) return fail(`when putting it back, ${mirrorState(this, source)}`);
     this.running = true;
     try {
-      return await restoreView(view, {
+      const done = await restoreView(view, {
         read: () => source.canvasView(),
         center,
         wheel: (deltaX, deltaY, zoom) => source.wheel(deltaX, deltaY, zoom, center),
@@ -113,25 +129,74 @@ export class ExplorerCore {
         },
         stopped: () => user.interrupted() || this.doc.hidden,
       });
+      if (!done) {
+        const now = source.canvasView();
+        fail(now ? `the view stayed at zoom ${round(now.zoom)}, origin ${Math.round(now.x)},${Math.round(now.y)}, short of zoom ${round(view.zoom)}, origin ${Math.round(view.x)},${Math.round(view.y)}` : `the view went out of reach while putting it back: ${mirrorState(this, source)}`);
+      }
+      return done;
     } finally {
       this.running = false;
     }
   }
 
+  /**
+   * Switches the right sidebar to the tab named `name`; false when the sidebar has no such tab. It
+   * waits until the tab is selected or `shown` holds. `holds` names what the tab shows, for the errors.
+   * Putting the user's tab back is up to keepingUi.
+   */
+  async showSidebarTab(name: string, holds: string, shown?: () => boolean): Promise<boolean> {
+    if (!inspectionRoot(this.doc)) {
+      const guest = this.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
+      throw new OpError("UI_NOT_READY", guest ? `Figma is not showing ${holds}; guest sessions have none, so sign in to Figma` : `Figloo cannot find Figma's right sidebar, which holds ${holds}; Figma may have changed its UI`);
+    }
+    return clickTab(this.doc, name, shown);
+  }
+
   /** The inspection panel lives in the Properties tab of the right sidebar, which guests do not have. */
   async showPropertiesTab(): Promise<void> {
-    const sidebar = inspectionRoot(this.doc);
-    if (!sidebar) {
-      const guest = this.doc.querySelector(UI_ANCHORS.guestSignIn.selector) !== null;
-      throw new OpError(
-        "UI_NOT_READY",
-        guest ? "Figma is not showing the inspection panel; guest sessions have none, so sign in to Figma" : "Figloo cannot find Figma's right sidebar, which holds the inspection panel; Figma may have changed its UI",
-      );
+    await this.showSidebarTab("Properties", "the inspection panel");
+  }
+
+  /** The sidebar tab and tool the user had when the outermost span that changes them began. */
+  private ui: { depth: number; before: UiState; expiresAt: number } | null = null;
+
+  /**
+   * Begins, or joins, a span after which the user's sidebar tab and tool are put back. The service
+   * worker's lock begins one for all the steps of a tool call; a span whose lease ran out without
+   * ending, such as when the service worker went away, gives way to the next.
+   */
+  beginUi(leaseMs = Number.POSITIVE_INFINITY): void {
+    if (this.ui && this.ui.expiresAt < Date.now()) this.ui = null;
+    if (!this.ui) {
+      this.ui = { depth: 0, before: readUiState(this.doc), expiresAt: Date.now() + leaseMs };
+      this.leftCommentMode = null;
     }
-    const tab = [...sidebar.querySelectorAll('[role="tab"]')].find((el) => /Properties/.test(el.textContent ?? ""));
-    if (!tab || tab.getAttribute("aria-selected") === "true") return;
-    synthesizeClick(tab);
-    for (let i = 0; i < 30 && tab.getAttribute("aria-selected") !== "true"; i += 1) await sleep(50);
+    this.ui.depth += 1;
+  }
+
+  /** Ends a span; the outermost one puts the tab and tool back and says which are back, the others return null. */
+  async endUi(): Promise<{ tab: boolean; tool: boolean } | null> {
+    const ui = this.ui;
+    if (!ui) return null;
+    ui.depth -= 1;
+    if (ui.depth > 0) return null;
+    this.ui = null;
+    return restoreUiState(this.doc, ui.before).catch(() => ({ tab: false, tool: false }));
+  }
+
+  /**
+   * Runs an operation that may change the sidebar tab or the tool, and puts them back once it ends,
+   * Stop or not. With `leavesCommentMode`, it starts by leaving Comment mode, for operations that
+   * select layers or move the view.
+   */
+  async keepingUi<T>(work: () => Promise<T>, leavesCommentMode = false): Promise<T> {
+    this.beginUi();
+    try {
+      if (leavesCommentMode) this.leftCommentMode = (await leaveCommentMode(this.doc)) ?? this.leftCommentMode;
+      return await work();
+    } finally {
+      await this.endUi();
+    }
   }
 
   /** The Properties tab for operations that read the inspection panel, which editors do not get. */
@@ -325,4 +390,25 @@ export class ExplorerCore {
     const url = new URL(this.win.location.href);
     return `${url.origin}${url.pathname}?node-id=${ref.replace(":", "-")}`;
   }
+}
+
+const round = (zoom: number) => Math.round(zoom * 10_000) / 10_000;
+
+/**
+ * What the page shows about the view, for a note on why Figloo has none: whether the screen reader
+ * mirror is there and places a layer, the zoom label, the tool, and how many layers are selected.
+ */
+export function mirrorState(core: ExplorerCore, source: DomRowSource): string {
+  const mirror = core.doc.querySelector(UI_ANCHORS.mirror.selector);
+  const state = `zoom label ${source.zoomLabel() ?? "none"}, tool ${pressedTool(core.doc) ?? "unknown"}, ${core.selectedCount() ?? "unknown"} selected`;
+  const left =
+    core.leftCommentMode === "stuck"
+      ? ", as Figloo's click on Move did not leave Comment mode"
+      : core.leftCommentMode === "no mirror"
+        ? `, not even ${MIRROR_WAIT_MS / 1000} s after leaving Comment mode`
+        : "";
+  if (!mirror) return `there is no screen reader mirror${left} (${state})`;
+  const view = source.canvasView();
+  if (!view) return `the screen reader mirror places no layer: ${mirror.children.length} boxes, ${mirror.querySelectorAll("[data-nodeid]").length} layers (${state})`;
+  return `the screen reader mirror shows zoom ${round(view.zoom)}, origin ${Math.round(view.x)},${Math.round(view.y)} (${state})`;
 }

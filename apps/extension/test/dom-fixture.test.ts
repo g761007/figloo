@@ -317,7 +317,7 @@ describe("Figma locked while Figloo works in it", () => {
     // A snapshot reads after its screenshot zoomed the view; stopped in between, it reads nothing and puts the view back.
     await expect(explorer.readSubtree({ expect: identity, ref: "1335:5269", maxLayers: 10, timeBudgetMs: 5_000, view: null })).rejects.toMatchObject({ code: "USER_INTERRUPTED" });
     expect(viewBack).toHaveBeenCalledTimes(1);
-    await expect(explorer.putViewBackNow(null)).resolves.toEqual({ viewRestored: false });
+    await expect(explorer.putViewBackNow(null)).resolves.toEqual({ viewRestored: false, viewNote: "Figloo had no view of the user's to put back" });
     expect(viewBack).toHaveBeenCalledTimes(2);
     expect(run).not.toHaveBeenCalled();
 

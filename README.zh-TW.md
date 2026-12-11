@@ -5,8 +5,8 @@
 <h1 align="center">Figloo</h1>
 
 <p align="center">
-  <strong>讓 coding agent 讀取你開著的 Figma 設計稿，有檢視權限就夠了。</strong><br>
-  給 Claude Code 與 Codex 用的 Chrome 擴充功能加本機 MCP 伺服器。不需要 Figma API token、不需要 Dev 席位，也沒有每月額度。
+  <strong>工程師的好幫手：把你開著的 Figma 設計稿，忠實做成程式碼。</strong><br>
+  給 Claude Code 與 Codex 用的 Chrome 擴充功能加本機 MCP 伺服器。在你要求時，coding agent 以你自己的檢視權限，讀取你已經開著的 Figma 分頁，依設計稿的精確數值實作，不必從截圖猜。
 </p>
 
 <p align="center">
@@ -20,18 +20,18 @@
 
 > 本文件譯自英文版 [README.md](README.md)，兩者不一致時以英文版為準。
 
-在 Figma 選取一個畫面，貼一句話給你的 coding agent，它就會依照真正的設計稿實作頁面：精確的間距、顏色與文字樣式，用的是專案自己的 token 與元件，icon 也會匯出到你的 repo。Figloo 讀取的是瀏覽器分頁中 Figma 網頁介面顯示的內容，所以對檔案有檢視權限就夠了。讀取時它可能會移動畫面與選取，結束後會還原，但絕不編輯設計稿。
+Figloo 的宗旨是幫助把 Figma 設計稿做成程式碼的工程師。在 Figma 選取一個畫面，貼一句話給你的 coding agent，它就會依照真正的設計稿實作頁面：精確的間距、顏色與文字樣式，用的是專案自己的 token 與元件，icon 也會匯出到你的 repo。你不必再用肉眼量數值，也少了為細節來回確認的功夫。Figloo 是一個本機輔助工具：在你要求 agent 時，以你對檔案既有的檢視權限，讀取你開著的瀏覽器分頁中 Figma 網頁介面顯示的內容。讀取時它可能會移動畫面與選取，結束後會還原，但絕不編輯設計稿。使用前請先讀[條款與帳號風險](#條款與帳號風險)。
 
 ## 為什麼用 Figloo
 
-- **有檢視權限就夠了。** Figma 的 REST API 與官方 MCP 伺服器依席位設定額度：View 或 Collab 席位每月最多 6 次呼叫（見 [REST API](https://developers.figma.com/docs/rest-api/rate-limits) 與 [MCP 伺服器](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/) 的說明，以 2026 年 10 月為準）。Figloo 讀取你已經開著的分頁，不需要 token 或付費席位，也沒有每月額度。
-- **精確的數值，不是從截圖猜的。** 尺寸與尺寸模式、auto layout、padding、gap、圓角、顏色、邊框、陰影、文字樣式、元件屬性，以及背後綁定的 Figma 變數，都與 Figma 屬性面板顯示的完全相同。
-- **對得上你的程式碼。** `map_tokens` 把設計稿的每個顏色、文字樣式、間距與圓角，對照專案既有的 token 與元件，支援 Web、iOS、Android 與 Flutter 專案。
+- **從你正在看的設計稿工作。** Figloo 在你要求時，讀取你自己已登入的瀏覽器分頁中的設計稿，只讀你對檔案的權限本來就看得到的內容。
+- **精確的數值，不必對著截圖量。** 尺寸與尺寸模式、auto layout、padding、gap、圓角、顏色、邊框、陰影、文字樣式、元件屬性，以及背後綁定的 Figma 變數，都與 Figma 屬性面板顯示的完全相同。
+- **用專案自己的語彙寫程式。** `map_tokens` 把設計稿的每個顏色、文字樣式、間距與圓角，對照專案既有的 token 與元件，支援 Web、iOS、Android 與 Flutter 專案；相近與沒對到的，agent 會先問你。
 - **為整個畫面設計。** 快照一次讀取最多 2,000 個圖層的畫面，600 個圖層約 40 秒，並存起來；之後 agent 查詢數值、摘要與比對版本，都不必再操作 Figma。
 - **從你指的地方開始。** Agent 從你選取的圖層出發，每次呼叫只讀取檔案中有上限的一部分，不掃描整份檔案。
 - **在本機執行。** 沒有 Figloo 伺服器或帳號，bridge 只監聽 `127.0.0.1`。見[隱私與安全](#隱私與安全)。
 
-如果團隊有 Dev 或 Full 席位，Figma 官方的 MCP 伺服器直接讀取檔案，是更直接的做法。Figloo 適合只有檢視權限、想讓 coding agent 依眼前設計稿工作的工程師。
+Figma 官方的 [MCP 伺服器](https://developers.figma.com/docs/figma-mcp-server/)與 [REST API](https://developers.figma.com/docs/rest-api/) 是 Figma 支援的、讓工具讀取檔案的方式，能用到什麼取決於你的 Figma 方案與席位。Figloo 是非官方的輔助工具，給想讓 coding agent 依瀏覽器中開著的設計稿工作的工程師使用。
 
 ## 運作方式
 
@@ -102,6 +102,7 @@ Agent 會檢查 Node.js、下載最新版本並核對檢查碼、註冊 MCP 伺�
 | **讀取設計稿** | |
 | `inspect_nodes` | 最多 5 個圖層在屬性面板中顯示的一切，包括數值綁定的 Figma 變數。 |
 | `capture` | 圖層或整個頁面的截圖。 |
+| `list_comments` | 預設關閉，要你自己開啟。這一頁或整個檔案的留言討論串，照 Figma 的 Comments 面板顯示：編號、時間、完整內文、回覆數與是否未讀；作者欄位以「Author 1」「Author 2」表示，agent 要求時才回傳姓名；內文照原樣傳回，包括其中的 @mention 與姓名。不讀回覆內容、已解決的討論串，也不知道留言在哪個 frame。 |
 | **盤點多個 frame** | |
 | `survey_frames` | 整頁或你指定的 section 中每個 frame 的概覽，不讀屬性面板：尺寸、圖層數、依名稱分出的流程、畫布上的註解、共用的元件，以及需要人判斷的地方。70 個 frame 約 30 秒。 |
 | `survey_thumbnails` | 把盤點中的 frame 排成附編號的縮圖總覽，每張 12 個。 |
@@ -120,6 +121,7 @@ Agent 會檢查 Node.js、下載最新版本並核對檢查碼、註冊 MCP 伺�
 
 - Figma 只在分頁可見時套用選取、縮放與切換頁面，所以請把 Figma 分頁放在 agent 視窗旁邊。讀取頁面與選取在背景分頁也能運作；需要分頁在畫面上的工具會回報 `TAB_IN_BACKGROUND`，快照則會暫停，等分頁回到畫面上再繼續。
 - 這些工具會依序選取圖層，`capture`、`snapshot_layer` 與 `survey_thumbnails` 還會縮放畫面。之後會還原你的選取；開啟「Adapt content for screen readers」時，縮放比例與畫面位置也會還原。
+- 讀屬性面板的工具會把右側邊欄切到 Properties，`list_comments` 則切到 Comments，Figma 會因此進入 Comment 模式；結束後都會切回你原本的分頁與工具。`list_comments` 與切回分頁、工具的行為只在檢視權限下驗證過。
 - 開著多個 Figma 分頁時，從 popup 複製的提示會寫出分頁；沒有提示時，`get_status` 會請 agent 向你確認要用哪個檔案。
 
 ## 工具列圖示與 popup
@@ -155,9 +157,18 @@ Codex 另外需要在 `~/.codex/config.toml` 註冊 MCP 伺服器，見[在 agen
 
 先從 `get_status` 開始：請 agent 呼叫它，它的 `hint` 會說明要修正什麼，每個分頁也會列出它的限制與處理方式。不在 agent 工作階段中時，`figloo-mcp doctor` 會檢查 Node.js、設定檔，以及連接埠由誰持有。其他可以查看的地方，以及從 `DISCONNECTED` 到 `BUSY` 的常見問題，見 [docs/troubleshooting.zh-TW.md](docs/troubleshooting.zh-TW.md)。
 
+## 條款與帳號風險
+
+Figloo 代替你操作瀏覽器中的 Figma 網頁介面。使用前請先讀這一節；以下不是法律意見。
+
+- Figma 的[可接受使用政策](https://www.figma.com/legal/aup/)（2026-12-07 生效）不允許未經 Figma 書面許可，以程式存取 Figma 或 Figma 的內容。Figloo 沒有這項許可，而且它是以自動操作 Figma 網頁介面的方式運作，所以使用它可能與 Figma 的條款衝突。
+- 依 Figma 的[服務條款](https://www.figma.com/legal/tos/)（第 2.4(b) 條，2026-12-07 生效），AI agent 代你做的事算是你自己的行為。Figma 帳號的風險由你承擔。
+- Organization 與 Enterprise 帳號還受你公司與 Figma 之間的合約約束。在這類帳號上使用 Figloo 前，請先問你的 Figma 管理員。
+- Figloo 讀到的內容會交給你的 coding agent 與它的模型服務：圖層名稱、文字、數值與截圖，以及 0.9 起、在你開啟 `list_comments` 之後，別人寫的留言。請確認該模型服務的資料保存與模型訓練設定。
+
 ## 隱私與安全
 
-Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。快照存在 `~/.figloo/snapshots/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
+Figloo 在你的電腦上執行。MCP 伺服器只監聽 `127.0.0.1`，而且只接受 Figloo 擴充功能的連線，以固定的擴充功能 ID 與配對 token 識別。Figloo 沒有自己的伺服器或帳號，設計內容只交給呼叫工具的 agent；agent 如何處理這些內容，例如送到它使用的模型服務，由 agent 決定。留言是別人寫的文字，附有他們的姓名，所以 `list_comments` 預設關閉，要在 `~/.figloo/config.json` 加上 `"comments": true` 才會開啟；開啟後只把作者欄位換成「Author 1」「Author 2」，除非 agent 以 `authors: true` 要求姓名。留言內文會照原樣交給 agent，也就會送到它的模型服務，包括內文裡的 @mention 或有人打出來的姓名；page 名稱也會一併送出。Figloo 不存任何留言。快照存在 `~/.figloo/snapshots/`，盤點存在 `~/.figloo/surveys/`。細節與回報漏洞的方式見 [SECURITY.md](SECURITY.md)（英文）。
 
 ## 狀態與 Roadmap
 

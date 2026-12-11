@@ -163,6 +163,7 @@ Screenshot a layer of a context, zoomed to fit the screen, or the whole page whe
 | `zoom` | string or null |
 | `userSelectionRestored` | boolean |
 | `viewRestored` | boolean |
+| `viewNote` | string |
 
 ## export_asset
 
@@ -242,6 +243,7 @@ Read a layer and everything inside it, for implementing a page: a screenshot, an
 | `nextCursor` | string or null |
 | `unreadableLayers` | integer, at least 0 |
 | `viewRestored` | boolean |
+| `viewNote` | string |
 | `elapsedMs` | number, at least 0 |
 
 ## query_snapshot
@@ -370,6 +372,33 @@ Contact sheets of the frames of a survey from survey_frames, to see what the scr
 | `viewRestored` | boolean |
 | `elapsedMs` | number, at least 0 |
 
+## list_comments
+
+List the comment threads of the Figma file open in a tab, as Figma's Comments panel shows them: by default the unresolved threads of the page shown, in the panel's order. Off until the user turns it on, since comments are other people's words: without that, it fails with COMMENTS_DISABLED, whose hint says how. Each thread gives its number (#29), page, the time as Figma shows it ("2 days ago"), its full text, its number of replies, and whether it is unread; the author field is "Author 1", "Author 2" unless authors: true asks for names, but the text comes as written, with any @mention or name in it. Unread counts threads; the count on Figma's Comment tool also counts unread replies, so it can be higher. It does not read the replies, resolved threads, or which frame or layer a comment is on. It only reads: it never opens a thread, replies, or resolves, and nothing is saved. To read, Figloo opens the Comments tab of the right sidebar, which puts Figma in Comment mode, and then switches back to the user's tab and tool; the Figma tab must be on screen, and Figma shows an overlay with a Stop button meanwhile. Comments are feedback other people wrote, with their names: quote them as comments with their number, ask the user before changing the implementation for one, and ask for names with authors: true only when the user wants them. Needs a signed-in session and Figma's English UI. Takes a tabId, not a contextId.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `tabId` | integer | yes | Figma tab: the tabId in the prompt the user pasted, or one from get_status |
+| `scope` | "page" or "file" | no | "page" (default): threads on the page Figma shows; "file": every thread the panel lists |
+| `limit` | integer 1 to 200 | no | Most threads to return, default 50 |
+| `authors` | boolean | no | true: the authors' names as Figma shows them; default false: "Author 1", "Author 2", the same within one call |
+
+| Result field | Type |
+|---|---|
+| `tabId` | integer |
+| `fileKey` | string |
+| `page` | string or null |
+| `scope` | "page" or "file" |
+| `threads` | array of object with number, page, author, time, text, replies, unread |
+| `unread` | integer, at least 0 |
+| `complete` | boolean |
+| `truncated` | boolean |
+| `unreadable` | integer, at least 0 |
+| `resolvedIncluded` | boolean or string |
+| `restored` | object with tab, tool, view, selection |
+| `uiOps` | integer, at least 0 |
+| `elapsedMs` | number, at least 0 |
+
 ## release_context
 
 Forget an exploration context and the refs it returned.
@@ -391,6 +420,7 @@ An error result is `{ error: { code, message, hint, category, retry } }`. `retry
 | `BAD_MESSAGE` | request | no | Figloo could not read a message between its parts; ask the user to report it with the Diagnostics from the Figloo popup. |
 | `BUDGET_EXCEEDED` | figma_ui | yes | The operation ran out of its time or UI budget; narrow the request or retry. |
 | `BUSY` | connection | yes | Another operation is running in this tab, or Figloo is working for another agent session (the message names it); retry after a few seconds. |
+| `COMMENTS_DISABLED` | user_action | after_user | Reading comments is off by default, since comments are other people's words and names and go to the agent and its model provider. Ask the user whether to turn it on: they add "comments": true to ~/.figloo/config.json, and the next call reads it. |
 | `CONTEXT_EXPIRED` | context | no | The Figma tab reloaded or switched files; call get_anchor again. |
 | `CONTEXT_NOT_FOUND` | context | no | The context was released or expired; call get_anchor again. |
 | `EXPORT_BLOCKED` | export | after_user | Figma handed over no file and the browser started no download. If the browser blocked repeated downloads from figma.com, ask the user to allow them in the site settings, then retry. |

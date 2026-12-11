@@ -1,4 +1,4 @@
-import type { CanvasView, CaptureParams, ExplorePageParams, ExportParams, InspectParams, ListNeighborsParams, ReadSubtreeParams, SurveyParams, VisualNeighborsParams } from "@figloo/protocol";
+import type { CanvasView, CaptureParams, ExplorePageParams, ExportParams, InspectParams, ListCommentsParams, ListNeighborsParams, ReadSubtreeParams, SurveyParams, VisualNeighborsParams } from "@figloo/protocol";
 import { Explorer, OpError } from "./adapter/ops.js";
 import type { ReadingProgress } from "./adapter/overlay.js";
 import { probeFigmaPage } from "./probe.js";
@@ -68,6 +68,8 @@ async function runOp(message: OpMessage): Promise<unknown> {
         return { ok: true, result: await explorer.readSubtree(message.params as ReadSubtreeParams) };
       case "survey_frames":
         return { ok: true, result: await explorer.surveyFrames(message.params as SurveyParams) };
+      case "list_comments":
+        return { ok: true, result: await explorer.listComments(message.params as ListCommentsParams) };
       case "put_view_back":
         return { ok: true, result: await explorer.putViewBackNow((message.params as { view: CanvasView | null }).view) };
       case "prepare_export":
@@ -77,16 +79,25 @@ async function runOp(message: OpMessage): Promise<unknown> {
         return { ok: true, result: await explorer.finishExport(token, expected, waitMs) };
       }
       // The service worker keeps Figma locked between the steps of one tool call; the lease ends a hold it never releases.
+      // The lock also spans the user's sidebar tab and tool, which go back once the tool call's last step is done.
       case "lock": {
         const { token, leaseMs } = message.params as { token: string; leaseMs: number };
-        serviceWorkerHolds.get(token)?.();
+        const release = serviceWorkerHolds.get(token);
+        if (release) release();
+        else explorer.beginUi(leaseMs);
         serviceWorkerHolds.set(token, explorer.lock.hold(leaseMs));
         return { ok: true, result: {} };
       }
       case "unlock": {
         const { token } = message.params as { token: string };
-        serviceWorkerHolds.get(token)?.();
+        const release = serviceWorkerHolds.get(token);
+        if (!release) return { ok: true, result: {} };
         serviceWorkerHolds.delete(token);
+        try {
+          await explorer.endUi();
+        } finally {
+          release();
+        }
         return { ok: true, result: {} };
       }
       case "lock_progress":

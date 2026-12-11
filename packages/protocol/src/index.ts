@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PROTOCOL_VERSION = "0.4.0";
+export const PROTOCOL_VERSION = "0.5.0";
 
 /** Chrome extension ID pinned by the `key` field in apps/extension/static/manifest.json. */
 export const EXTENSION_ID = "offikfnknfkgijgianpfcghbccmkcjnb";
@@ -139,6 +139,7 @@ export const BridgeOpSchema = z.enum([
   "snapshot_layer",
   "survey_frames",
   "survey_thumbnails",
+  "list_comments",
 ]);
 export type BridgeOp = z.infer<typeof BridgeOpSchema>;
 
@@ -540,6 +541,8 @@ export const CapturePlanSchema = z.object({
   zoom: z.string().nullable(),
   /** The user's view before the capture moved it, to put back; null without Figma's screen reader mirror. */
   view: CanvasViewSchema.nullable(),
+  /** Why view is null, from what the page showed when the capture began. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   /** Absent from extensions before 0.7.0. */
   timings: SnapshotTimingsSchema.optional(),
 });
@@ -557,6 +560,8 @@ export const CaptureResultSchema = z.object({
   userSelectionRestored: z.boolean(),
   /** The user's zoom and place on the canvas were put back after the screenshot. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   elapsedMs: z.number().nonnegative(),
 });
 export type CaptureResult = z.infer<typeof CaptureResultSchema>;
@@ -593,6 +598,8 @@ export const CaptureOutputSchema = z.object({
   zoom: z.string().nullable(),
   userSelectionRestored: z.boolean(),
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
 });
 export type CaptureOutput = z.infer<typeof CaptureOutputSchema>;
 
@@ -880,6 +887,8 @@ const SnapshotReadSchema = z.object({
   userSelectionRestored: z.boolean(),
   /** The user's zoom and place on the canvas were put back as they were before the capture. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   uiOps: z.number().int().nonnegative(),
   elapsedMs: z.number().nonnegative(),
   /** Absent from extensions before 0.7.0. */
@@ -901,6 +910,7 @@ const SnapshotTooLargeSchema = z.object({
   childrenHasMore: z.boolean(),
   userSelectionRestored: z.boolean(),
   viewRestored: z.boolean(),
+  viewNote: z.string().optional(),
   uiOps: z.number().int().nonnegative(),
   elapsedMs: z.number().nonnegative(),
 });
@@ -1000,6 +1010,8 @@ export const SnapshotOutputSchema = z.object({
   unreadableLayers: z.number().int().nonnegative(),
   /** False when this call moved the user's view in Figma and could not put it back; true from the cache, which does not move it. */
   viewRestored: z.boolean(),
+  /** Why the view was not put back, when viewRestored is false: what Figma's screen reader mirror, zoom label, tool, and selection count showed, with no names. Absent from extensions before 0.9.0. */
+  viewNote: z.string().optional(),
   elapsedMs: z.number().nonnegative(),
 });
 export type SnapshotOutput = z.infer<typeof SnapshotOutputSchema>;
@@ -1260,3 +1272,86 @@ export const SurveyThumbnailsOutputSchema = z.object({
   elapsedMs: z.number().nonnegative(),
 });
 export type SurveyThumbnailsOutput = z.infer<typeof SurveyThumbnailsOutputSchema>;
+
+/** Threads list_comments returns by default, and the most it returns. */
+export const DEFAULT_COMMENT_LIMIT = 50;
+export const MAX_COMMENT_LIMIT = 200;
+
+/** "page": the threads of the page shown in Figma; "file": every thread the Comments panel lists. */
+export const CommentScopeSchema = z.enum(["page", "file"]);
+export type CommentScope = z.infer<typeof CommentScopeSchema>;
+
+export const ListCommentsParamsSchema = z.object({
+  scope: CommentScopeSchema,
+  limit: z.number().int().positive().max(MAX_COMMENT_LIMIT),
+  /**
+   * False: the author field becomes "Author 1", "Author 2" in the order they appear, consistent within one call, so the author field's
+   * names never leave the page. The comment text is sent as it is, with any @mention or name typed in it.
+   */
+  authors: z.boolean(),
+});
+export type ListCommentsParams = z.infer<typeof ListCommentsParamsSchema>;
+
+/** One thread as the Comments panel shows it; the replies themselves are not read. */
+export const CommentThreadSchema = z.object({
+  /** The thread's number, as in "#29". */
+  number: z.number().int().nonnegative(),
+  page: z.string(),
+  author: z.string(),
+  /** Relative, as Figma shows it, such as "2 days ago". */
+  time: z.string(),
+  /** The full text, also where the panel cuts it short; lines and list items on lines of their own. */
+  text: z.string(),
+  replies: z.number().int().nonnegative(),
+  unread: z.boolean(),
+});
+export type CommentThread = z.infer<typeof CommentThreadSchema>;
+
+/** What list_comments put back after it opened the Comments tab: false names what is left as Figloo changed it. */
+export const CommentsRestoredSchema = z.object({ tab: z.boolean(), tool: z.boolean(), view: z.boolean(), selection: z.boolean() });
+export type CommentsRestored = z.infer<typeof CommentsRestoredSchema>;
+
+/** Result of the `list_comments` op. */
+export const ListCommentsResultSchema = z.object({
+  identity: PageIdentitySchema,
+  threads: z.array(CommentThreadSchema),
+  /** Threads in the scope beyond limit, left out; with complete false there may be more. */
+  leftOut: z.number().int().nonnegative(),
+  /** Threads the panel lists outside the scope, such as on other pages. */
+  outOfScope: z.number().int().nonnegative(),
+  /** Whether every row the panel holds was read. */
+  complete: z.boolean(),
+  /** Rows Figloo could not read, such as in another UI language. */
+  unreadable: z.number().int().nonnegative(),
+  /** Whether resolved threads may be among them; Figloo has not been able to check, so "unknown". */
+  resolvedIncluded: z.union([z.literal(false), z.literal("unknown")]),
+  /**
+   * The N of the toolbar's "Comment (N unread)", for the whole file, before reading; null when not shown.
+   * It counts unread replies too (M4, 2026-12-10), so it can be more than the unread threads.
+   */
+  toolbarUnread: z.number().int().nonnegative().nullable(),
+  restored: CommentsRestoredSchema,
+  uiOps: z.number().int().nonnegative(),
+  elapsedMs: z.number().nonnegative(),
+});
+export type ListCommentsResult = z.infer<typeof ListCommentsResultSchema>;
+
+/** What `list_comments` returns to the coding agent next to its text. */
+export const ListCommentsOutputSchema = z.object({
+  tabId: z.number().int(),
+  fileKey: z.string(),
+  page: z.string().nullable(),
+  scope: CommentScopeSchema,
+  /** The threads shown in the text, in the panel's order. */
+  threads: z.array(CommentThreadSchema),
+  unread: z.number().int().nonnegative(),
+  complete: z.boolean(),
+  /** True when threads were left out for limit or to fit one result. */
+  truncated: z.boolean(),
+  unreadable: z.number().int().nonnegative(),
+  resolvedIncluded: z.union([z.literal(false), z.literal("unknown")]),
+  restored: CommentsRestoredSchema,
+  uiOps: z.number().int().nonnegative(),
+  elapsedMs: z.number().nonnegative(),
+});
+export type ListCommentsOutput = z.infer<typeof ListCommentsOutputSchema>;

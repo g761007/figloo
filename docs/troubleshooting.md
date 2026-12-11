@@ -9,7 +9,7 @@ Where to look:
 - **Toolbar icon and popup**: the tooltip and the popup show the same readiness and agent connection for the current tab. "Diagnostics" in the popup gives a report for a bug report, without file, page, or layer names.
 - **Options page**: shows the connection state, the agent session Figloo serves, the last handover between sessions, and the last connection error.
 - **Service worker console**: on `chrome://extensions` (or `arc://extensions`), click "service worker" on the Figloo card.
-- **Server log**: the server writes one line per call to stderr, with counts, UI operations, and time, but no layer names. To read it, run the server by hand in a terminal, for example `node apps/mcp/dist/index.js`, while no agent session runs one.
+- **Server log**: the server writes one line per call to stderr, with counts, UI operations, and time, but no layer names and, for `list_comments`, no comment text, authors, or page names. To read it, run the server by hand in a terminal, for example `node apps/mcp/dist/index.js`, while no agent session runs one.
 
 Tab limitations in `get_status`:
 
@@ -40,6 +40,10 @@ Common problems:
 - `survey_frames` returns `complete: false`: the page has more frames than one call can walk in three minutes. Call it again with the same contextId and refs until `complete` is true; `survey_thumbnails` answers `SURVEY_INCOMPLETE` until then.
 - `survey_thumbnails` returns frames in `remaining`: the call ran out of time, or `stoppedBy` says what ended it, such as the user pressing Stop. Call it again with those frames. Figma's view moves from frame to frame while it runs; the overlay turns invisible for each screenshot, so it never shows in them.
 - After updating to 0.8.0, `get_status` reports `PROTOCOL_MISMATCH`: the extension and the MCP server must both be 0.8.0, since the bridge protocol is now 0.4.0. Reload the extension, and restart agent sessions started before the update: their servers still speak 0.3.0, and when one of them holds the port, the extension is refused and tries again a minute later.
+- `list_comments` returns `COMMENTS_DISABLED`: reading comments is off by default, since comments are other people's words and names and go to your agent and its model provider. To turn it on, add `"comments": true` to `~/.figloo/config.json`; the next call reads the setting, so no restart is needed.
+- `list_comments` returns `UI_NOT_READY`: a guest session has no Comments panel, so sign in to Figma; Figloo also reads the panel by its English labels, so with another UI language switch Figma to English. When the message says Figma may have changed its UI, reload the tab, and report it with the popup's Diagnostics if that does not help.
+- After `list_comments`, a click on the canvas starts a new comment: Figma stayed in Comment mode, which the result names under what Figloo could not put back. Press V or pick the Move tool.
+- After updating to 0.9.0, `get_status` reports `PROTOCOL_MISMATCH`: the bridge protocol is now 0.5.0, so the extension and the MCP server must both be 0.9; restart agent sessions started before the update.
 - `snapshot_layer` returns `SUBTREE_TOO_LARGE`: the layer holds more than 2,000 layers. Snapshot one of the children the message lists instead.
 - `snapshot_layer` fails after 60 seconds in Codex: raise `tool_timeout_sec`, see [Register the MCP server](installation.md#2-register-the-mcp-server-with-your-agent).
 - A tool returns `BUSY` and names another session: Figloo is serving that session, which is working or used Figloo in the last 10 seconds. Retry in a moment, or finish the work there first.

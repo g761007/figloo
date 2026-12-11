@@ -39,7 +39,8 @@ describe("the lock over the Figma page", () => {
     vi.advanceTimersByTime(CARD_DELAY_MS);
     expect(host()?.style.opacity).toBe("1");
     expect(overlay.visible).toBe(true);
-    expect(overlay.root.querySelector('[role="alertdialog"]')?.textContent).toContain("Figloo is reading this page for your coding agent");
+    expect(overlay.root.querySelector('[role="alertdialog"]')?.textContent).toContain("Figloo automation is reading this page for your coding agent");
+    expect(overlay.root.querySelector('[role="alertdialog"]')?.textContent).toContain("because you asked your agent to");
     expect(statusText()).toBe("Working, this takes a few seconds");
     expect(overlay.root.activeElement).toBe(stopButton());
   });

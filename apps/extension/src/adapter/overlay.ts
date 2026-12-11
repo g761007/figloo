@@ -131,13 +131,14 @@ export class ReadingOverlay {
       width: "min(360px, calc(100vw - 32px))",
       boxSizing: "border-box",
     });
-    const title = this.el("h2", "Figloo is reading this page for your coding agent");
+    // Says plainly that this is automation, whose, and for whom (Figma's AUP 2(k) on automated agents).
+    const title = this.el("h2", "Figloo automation is reading this page for your coding agent");
     title.id = "figloo-title";
     style(title, { margin: "0 0 8px", fontSize: "15px", fontWeight: "600" });
     this.status = this.el("p");
     this.status.setAttribute("aria-live", "polite");
     style(this.status, { margin: "0 0 8px", fontVariantNumeric: "tabular-nums" });
-    const note = this.el("p", "Keep this tab on screen. You can use other windows meanwhile.");
+    const note = this.el("p", "It works through Figma's web UI because you asked your agent to. Keep this tab on screen; you can use other windows meanwhile.");
     note.id = "figloo-note";
     style(note, { margin: "0 0 16px", color: "#4b5563" });
     this.stopButton = this.el("button", "Stop");

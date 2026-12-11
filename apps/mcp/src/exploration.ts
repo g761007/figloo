@@ -35,6 +35,8 @@ import {
   type NeighborRelation,
 } from "@figloo/protocol";
 import { BridgeError, type Bridge } from "./bridge.js";
+import { registerCommentTools } from "./comment-tools.js";
+import { commentsEnabled } from "./config.js";
 import { knownParents, type ContextStore } from "./contexts.js";
 import { decodeCursor, encodeCursor } from "./cursor.js";
 import { describeError } from "./errors.js";
@@ -72,6 +74,8 @@ function toolResult<T extends object>(output: T) {
 
 export interface ExplorationDeps {
   bridge: Bridge;
+  /** Whether list_comments is on; the config file's "comments" setting by default. */
+  commentsEnabled?: () => boolean;
   contexts: ContextStore;
   log: (message: string) => void;
   /** Directory export_asset may write into; defaults to the working directory. */
@@ -403,6 +407,7 @@ export function registerExplorationTools(server: McpServer, deps: ExplorationDep
           zoom: result.zoom,
           userSelectionRestored: result.userSelectionRestored,
           viewRestored: result.viewRestored,
+          ...(result.viewNote ? { viewNote: result.viewNote } : {}),
         };
         log(`capture ref=${ref ? "layer" : "page"} ${output.width}x${output.height} crop=${output.cropSource} bytes=${Math.round((result.image.data.length * 3) / 4)} ms=${Math.round(result.elapsedMs)}`);
         return {
@@ -422,6 +427,7 @@ export function registerExplorationTools(server: McpServer, deps: ExplorationDep
   registerExportAssetsTool(server, deps, toolError);
   registerSnapshotTools(server, { bridge, contexts, snapshots: deps.snapshots, log, maxOutputBytes: MAX_OUTPUT_BYTES, ...(deps.root ? { root: deps.root } : {}) }, toolError);
   registerSurveyTools(server, { bridge, contexts, surveys: deps.surveys, log, maxOutputBytes: MAX_OUTPUT_BYTES }, toolError);
+  registerCommentTools(server, { bridge, log, maxOutputBytes: MAX_OUTPUT_BYTES, commentsEnabled: deps.commentsEnabled ?? commentsEnabled }, toolError);
 
   server.registerTool(
     "release_context",
