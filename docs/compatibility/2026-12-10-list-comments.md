@@ -29,7 +29,7 @@ M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
 ### 協定與 MCP
 
 - `PROTOCOL_VERSION` 從 0.4.0 升到 0.5.0；0.8 的 extension 連到 0.9 的 server 時，server 回 `PROTOCOL_MISMATCH`：「extension 0.8.2 speaks protocol 0.4.0, server 0.9.0 speaks 0.5.0; update the extension」。
-- MCP 工具在 `apps/mcp/src/comment-tools.ts`：參數 `tabId`、`scope`（預設 page）、`limit`（預設 50，最多 200）、`authors`（預設 true）。回傳的文字是精簡的清單，最後一行固定是「Not read: replies, resolved threads, and which frame or layer a comment is on.」；`structuredContent` 附上 `threads`、`complete`、`truncated`、`unreadable`、`resolvedIncluded`、`restored`。
+- MCP 工具在 `apps/mcp/src/comment-tools.ts`：參數 `tabId`、`scope`（預設 page）、`limit`（預設 50，最多 200）、`authors`（預設 false，見下方「預設關閉與作者姓名」）。回傳的文字是精簡的清單，最後一行固定是「Not read: replies, resolved threads, and which frame or layer a comment is on.」；`structuredContent` 附上 `threads`、`complete`、`truncated`、`unreadable`、`resolvedIncluded`、`restored`。
 - 單一討論串超過 4,000 字時截斷並註明；文字與 `structuredContent` 都不超過 32 KB，放不下的討論串從尾端拿掉，並寫明拿掉幾則。
 - server log 只有一行計數：`list_comments tab=… scope=… threads=… unread=… complete=… unreadable=… uiOps=… ms=…`。不存檔、不快取。
 - `get_status` 的 `GUEST` 與 `NOT_ENGLISH` 限制列出 `list_comments`。

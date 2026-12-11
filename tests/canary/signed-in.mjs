@@ -157,7 +157,8 @@ try {
   // list_comments: comments change with real work, so only what always holds is checked, and only counts are printed.
   const ui = () =>
     figma.evaluate(() => {
-      const tool = document.querySelector('button[aria-pressed][aria-label^="Comment"]');
+      // The Comment button on screen: Figma's toolbar also holds aria-hidden copies of its buttons, the first before it.
+      const tool = [...document.querySelectorAll('button[aria-pressed][aria-label^="Comment"]')].find((el) => el.closest('[aria-hidden="true"]') === null);
       const label = tool?.getAttribute("aria-label") ?? null;
       const tab = document.querySelector('[role="region"][aria-label="Right sidebar"] [role="tab"][aria-selected="true"]');
       return { unread: label === null ? null : Number(/\((\d+) unread\)/.exec(label)?.[1] ?? 0), tab: tab?.textContent?.trim() ?? null, commentMode: tool?.getAttribute("aria-pressed") === "true" };
