@@ -18,6 +18,9 @@ export interface UiState {
 /** The toolbar's Comment tool, labeled "Comment (N unread)" when there are unread comments or replies. */
 const COMMENT_TOOL = 'button[aria-pressed][aria-label^="Comment"]';
 const WAIT_MS = 1_500;
+/** How long the screen reader mirror gets to come back after leaving Comment mode; about 0.1 s on real Figma (2026-12-11). */
+export const MIRROR_WAIT_MS = 2_000;
+const MIRROR = '#hidden-input-activedescendant[role="main"]';
 /** How long Figma gets to follow a tool change with its own tab change before Figloo clicks the tab. */
 const FOLLOW_MS = 300;
 
@@ -34,11 +37,21 @@ export function selectedTab(doc: Document): string | null {
   return tab ? tabName(tab) : null;
 }
 
-/** The tools of the toolbar that holds the Comment tool. */
+/**
+ * Figma's toolbar holds hidden copies of its tool buttons, aria-hidden and invisible, for laying it
+ * out, and the first copy comes before the buttons on screen (real Figma, 2026-12-11). The copies
+ * show the same aria-pressed, but a click on one does nothing, so only the buttons on screen count.
+ */
+const shown = (el: Element) => el.closest('[aria-hidden="true"]') === null;
+
+/** The Comment tool on screen. */
+const commentTool = (doc: Document) => [...doc.querySelectorAll(COMMENT_TOOL)].find(shown) ?? null;
+
+/** The tools on screen of the toolbar that holds the Comment tool. */
 function tools(doc: Document): Element[] {
-  const comment = doc.querySelector(COMMENT_TOOL);
+  const comment = commentTool(doc);
   const group = comment?.closest('[role="toolbar"]') ?? comment?.parentElement;
-  return [...(group?.querySelectorAll("button[aria-pressed]") ?? [])];
+  return [...(group?.querySelectorAll("button[aria-pressed]") ?? [])].filter(shown);
 }
 
 export function pressedTool(doc: Document): string | null {
@@ -46,7 +59,7 @@ export function pressedTool(doc: Document): string | null {
   return tool ? toolName(tool.getAttribute("aria-label") ?? "") : null;
 }
 
-export const commentMode = (doc: Document) => doc.querySelector(COMMENT_TOOL)?.getAttribute("aria-pressed") === "true";
+export const commentMode = (doc: Document) => commentTool(doc)?.getAttribute("aria-pressed") === "true";
 
 export function readUiState(doc: Document): UiState {
   return { tab: selectedTab(doc), tool: pressedTool(doc) };
@@ -77,11 +90,16 @@ async function clickTool(doc: Document, name: string): Promise<void> {
 
 /**
  * Leaves Comment mode for Move before an operation that selects layers or moves the view: Esc, which
- * such operations press, would leave it anyway, and the tab with it. Clicks nothing when not in
- * Comment mode or without a Move tool.
+ * such operations press, would leave it anyway, and the tab with it. Figma removes the screen reader
+ * mirror in Comment mode and brings it back with Move, so this waits for it, which reading the view
+ * needs. Says "left" with the mirror back, "no mirror" when it did not come back in time, "stuck" when
+ * Comment mode stayed on, and null when there was nothing to leave.
  */
-export async function leaveCommentMode(doc: Document): Promise<void> {
-  if (commentMode(doc)) await clickTool(doc, "Move");
+export async function leaveCommentMode(doc: Document): Promise<"left" | "no mirror" | "stuck" | null> {
+  if (!commentMode(doc)) return null;
+  await clickTool(doc, "Move");
+  if (commentMode(doc)) return "stuck";
+  return (await until(() => doc.querySelector(MIRROR) !== null, MIRROR_WAIT_MS)) ? "left" : "no mirror";
 }
 
 /**

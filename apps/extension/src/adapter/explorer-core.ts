@@ -9,7 +9,7 @@ import { DEFAULT_LIMITS, MAX_NAME_LENGTH, OpError, STOPPED_MESSAGE, normalized, 
 import { ReadingOverlay } from "./overlay.js";
 import { layersPanel, type Row } from "./row.js";
 import { LayerTree, StopExploration, type IndexEntry, type Page } from "./tree.js";
-import { clickTab, leaveCommentMode, pressedTool, readUiState, restoreUiState, type UiState } from "./ui-state.js";
+import { MIRROR_WAIT_MS, clickTab, leaveCommentMode, pressedTool, readUiState, restoreUiState, type UiState } from "./ui-state.js";
 import { restoreView } from "./view.js";
 import type { PendingCapture } from "./capture-ops.js";
 import type { PendingExport } from "./export-ops.js";
@@ -91,6 +91,9 @@ export class ExplorerCore {
     return identity;
   }
 
+  /** How the last step that left Comment mode ended, for viewNote; null when no step had to. */
+  leftCommentMode: "left" | "no mirror" | "stuck" | null = null;
+
   /** Why the last putViewBack returned false, for viewNote; null after it put the view back. */
   viewNote: string | null = null;
 
@@ -164,7 +167,10 @@ export class ExplorerCore {
    */
   beginUi(leaseMs = Number.POSITIVE_INFINITY): void {
     if (this.ui && this.ui.expiresAt < Date.now()) this.ui = null;
-    this.ui ??= { depth: 0, before: readUiState(this.doc), expiresAt: Date.now() + leaseMs };
+    if (!this.ui) {
+      this.ui = { depth: 0, before: readUiState(this.doc), expiresAt: Date.now() + leaseMs };
+      this.leftCommentMode = null;
+    }
     this.ui.depth += 1;
   }
 
@@ -186,7 +192,7 @@ export class ExplorerCore {
   async keepingUi<T>(work: () => Promise<T>, leavesCommentMode = false): Promise<T> {
     this.beginUi();
     try {
-      if (leavesCommentMode) await leaveCommentMode(this.doc);
+      if (leavesCommentMode) this.leftCommentMode = (await leaveCommentMode(this.doc)) ?? this.leftCommentMode;
       return await work();
     } finally {
       await this.endUi();
@@ -395,7 +401,13 @@ const round = (zoom: number) => Math.round(zoom * 10_000) / 10_000;
 export function mirrorState(core: ExplorerCore, source: DomRowSource): string {
   const mirror = core.doc.querySelector(UI_ANCHORS.mirror.selector);
   const state = `zoom label ${source.zoomLabel() ?? "none"}, tool ${pressedTool(core.doc) ?? "unknown"}, ${core.selectedCount() ?? "unknown"} selected`;
-  if (!mirror) return `there is no screen reader mirror (${state})`;
+  const left =
+    core.leftCommentMode === "stuck"
+      ? ", as Figloo's click on Move did not leave Comment mode"
+      : core.leftCommentMode === "no mirror"
+        ? `, not even ${MIRROR_WAIT_MS / 1000} s after leaving Comment mode`
+        : "";
+  if (!mirror) return `there is no screen reader mirror${left} (${state})`;
   const view = source.canvasView();
   if (!view) return `the screen reader mirror places no layer: ${mirror.children.length} boxes, ${mirror.querySelectorAll("[data-nodeid]").length} layers (${state})`;
   return `the screen reader mirror shows zoom ${round(view.zoom)}, origin ${Math.round(view.x)},${Math.round(view.y)} (${state})`;
