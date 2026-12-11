@@ -38,7 +38,8 @@ export function commentsText(result: ListCommentsResult, scope: "page" | "file",
   const lines = [`${where}: ${plural(threads.length, "thread")} shown (${unread} unread). Read from Figma's Comments panel; times are as Figma shows them.`];
   if (threads.length === 0 && cutToFit === 0 && result.leftOut === 0 && result.unreadable === 0 && result.outOfScope === 0 && result.complete) lines.push("The Comments panel shows no comments.");
   if (scope === "page" && result.outOfScope > 0) lines.push(`${plural(result.outOfScope, "more thread is", "more threads are")} on other pages; scope "file" lists them.`);
-  if (result.leftOut > 0) lines.push(`${plural(result.leftOut, "more thread was", "more threads were")} left out for limit ${limit}.`);
+  // Reading stops once limit is passed, so leftOut counts the threads read beyond limit, not all of them.
+  if (result.leftOut > 0) lines.push(`At least ${plural(result.leftOut, "more thread was", "more threads were")} left out for limit ${limit}.`);
   if (cutToFit > 0) lines.push(`${plural(cutToFit, "more thread was", "more threads were")} left out to fit one result; ask for a smaller limit, or scope "page".`);
   if (!result.complete) lines.push("Figloo did not read the whole panel, for limit or for time, so there may be more threads than these.");
   if (result.unreadable > 0) lines.push(`${plural(result.unreadable, "thread", "threads")} in the panel could not be read.`);
@@ -66,7 +67,7 @@ export function registerCommentTools(server: McpServer, deps: CommentDeps, toolE
       description:
         "List the comment threads of the Figma file open in a tab, as Figma's Comments panel shows them: by default the unresolved threads of the page shown, in the panel's order. " +
         "Off until the user turns it on, since comments are other people's words: without that, it fails with COMMENTS_DISABLED, whose hint says how. " +
-        "Each thread gives its number (#29), page, the time as Figma shows it (\"2 days ago\"), its full text, its number of replies, and whether it is unread; authors are \"Author 1\", \"Author 2\" unless authors: true asks for their names. " +
+        "Each thread gives its number (#29), page, the time as Figma shows it (\"2 days ago\"), its full text, its number of replies, and whether it is unread; the author field is \"Author 1\", \"Author 2\" unless authors: true asks for names, but the text comes as written, with any @mention or name in it. " +
         "Unread counts threads; the count on Figma's Comment tool also counts unread replies, so it can be higher. " +
         "It does not read the replies, resolved threads, or which frame or layer a comment is on. It only reads: it never opens a thread, replies, or resolves, and nothing is saved. " +
         "To read, Figloo opens the Comments tab of the right sidebar, which puts Figma in Comment mode, and then switches back to the user's tab and tool; the Figma tab must be on screen, and Figma shows an overlay with a Stop button meanwhile. " +

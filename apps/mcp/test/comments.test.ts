@@ -131,7 +131,8 @@ describe("list_comments", () => {
     const { text, output } = await call({ limit: 2 });
     expect(text).toContain("2 threads in the panel could not be read.");
     expect(text).toContain('3 more threads are on other pages; scope "file" lists them.');
-    expect(text).toContain("4 more threads were left out for limit 2.");
+    // leftOut is a lower bound: the panel is read only until limit is passed.
+    expect(text).toContain("At least 4 more threads were left out for limit 2.");
     expect(text).toContain("there may be more threads than these");
     expect(output).toMatchObject({ complete: false, truncated: true, unreadable: 2 });
   });
