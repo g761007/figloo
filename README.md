@@ -5,8 +5,8 @@
 <h1 align="center">Figloo</h1>
 
 <p align="center">
-  <strong>Let your coding agent read the Figma design you have open, with view access.</strong><br>
-  A Chrome extension and a local MCP server for Claude Code and Codex. It reads the Figma tab you already have open, when you ask, with your own access.
+  <strong>A helper for engineers: turn the Figma design you have open into faithful code.</strong><br>
+  A Chrome extension and a local MCP server for Claude Code and Codex. When you ask, your coding agent reads the Figma tab you already have open, with your own view access, and builds from the design's exact values instead of guessing from a screenshot.
 </p>
 
 <p align="center">
@@ -18,13 +18,13 @@
 
 <p align="center">English | <a href="README.zh-TW.md">繁體中文</a></p>
 
-Select a screen in Figma, paste one line into your coding agent, and it builds the page from the real design: the exact spacing, colors, and text styles, your project's own tokens and components, and the icons exported into your repository. Figloo is a local helper: when you ask your agent, it reads what Figma's web UI shows in the browser tab you have open, with the view access you already have to the file. It may move the view and the selection while it reads, and puts them back, but it never edits the design. Before you use it, read [Terms and account risk](#terms-and-account-risk).
+Figloo is built to help engineers who turn Figma designs into code. Select a screen in Figma, paste one line into your coding agent, and it builds the page from the real design: the exact spacing, colors, and text styles, your project's own tokens and components, and the icons exported into your repository. You spend less time measuring values by eye and going back and forth over details. Figloo is a local helper: when you ask your agent, it reads what Figma's web UI shows in the browser tab you have open, with the view access you already have to the file. It may move the view and the selection while it reads, and puts them back, but it never edits the design. Before you use it, read [Terms and account risk](#terms-and-account-risk).
 
 ## Why Figloo
 
-- **Works from the tab you have open.** Figloo reads the design you are looking at in your own signed-in browser tab, on your request, and only what your access to the file already shows you.
-- **Exact values, not guesses from a screenshot.** Sizes and sizing modes, auto layout, padding, gaps, corner radii, colors, borders, shadows, text styles, component properties, and the Figma variables behind them, exactly as Figma's inspection panel shows them.
-- **It speaks your codebase.** `map_tokens` puts every color, text style, spacing value, and radius of a design next to the tokens and components your project already has, for web, iOS, Android, and Flutter projects.
+- **Works from the design you are looking at.** Figloo reads the design in your own signed-in browser tab, on your request, and only what your access to the file already shows you.
+- **Exact values, so you are not measuring a screenshot.** Sizes and sizing modes, auto layout, padding, gaps, corner radii, colors, borders, shadows, text styles, component properties, and the Figma variables behind them, exactly as Figma's inspection panel shows them.
+- **Code in your project's own terms.** `map_tokens` puts every color, text style, spacing value, and radius of a design next to the tokens and components your project already has, for web, iOS, Android, and Flutter projects, and the agent asks you about the near and missing ones.
 - **Built for whole screens.** A snapshot reads a screen of up to 2,000 layers, about 40 seconds for 600, and saves it, so the agent looks values up, summarizes them, and compares versions without touching Figma again.
 - **It starts from what you point at.** The agent begins at the layers you selected, and every call reads a bounded part of the file instead of scanning all of it.
 - **Local.** There is no Figloo server or account, and the bridge listens only on `127.0.0.1`. See [Privacy and security](#privacy-and-security).
