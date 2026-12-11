@@ -4,19 +4,27 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 
 ## [Unreleased]
 
-Agents can read the comment threads designers and PMs left in the file with `list_comments`. The bridge protocol is now 0.5.0, so update the extension and the MCP server together, and restart agent sessions started before the update.
+## [0.9.0] - 2026-12-11
+
+Agents can read the comment threads designers and PMs left in the file with `list_comments`, once you turn it on. Every tool that switches Figma's right sidebar or its tool now puts both back. The bridge protocol is now 0.5.0, so update the extension and the MCP server together, and restart agent sessions started before the update.
+
+`list_comments` and putting the tab and tool back were checked on real Figma with view access, Figma's English UI, and a file whose comments have a single author. Not verified: edit access, guest sessions, Stop or Esc during a read, and the "Author N" numbering with several authors.
 
 ### Added
 
-- `list_comments` lists the comment threads of the page Figma shows, or with `scope: "file"` of the whole file, as Figma's Comments panel shows them: each thread's number, page, author, the time as Figma shows it, the full text, the number of replies, and whether it is unread, as compact text with the threads also as fields. It is off until you add `"comments": true` to `~/.figloo/config.json`, since comments are other people's words and names, and until then it fails with `COMMENTS_DISABLED` saying so. It reads at most `limit` threads (default 50, at most 200), and gives authors as "Author 1", "Author 2" unless the call asks for their names with `authors: true`. It does not read replies, resolved threads, or which frame a comment is on, and says so on its last line. Its unread count is of threads, so it can be lower than the count on Figma's Comment tool, which also counts unread replies. To read, it opens the Comments tab, which puts Figma in Comment mode, and then switches back to your tab and tool; it never opens a thread, replies, or resolves, and it saves nothing. It needs a signed-in session and Figma's English UI, and it has not yet been checked on real Figma.
+- `list_comments` lists the comment threads of the page Figma shows, or with `scope: "file"` of the whole file, as Figma's Comments panel shows them: each thread's number, page, author, the time as Figma shows it, the full text, the number of replies, and whether it is unread, as compact text with the threads also as fields. It is off until you add `"comments": true` to `~/.figloo/config.json`, since comments are other people's words and names, and until then it fails with `COMMENTS_DISABLED` saying so. It reads at most `limit` threads (default 50, at most 200). By default only the author field is anonymized, as "Author 1", "Author 2", unless the call asks for names with `authors: true`; the comment text goes to your agent, and so to its model provider, as it is, including any @mention or name someone typed, and so do the page names. It does not read replies, resolved threads, or which frame a comment is on, and says so on its last line. Its unread count is of threads, so it can be lower than the count on Figma's Comment tool, which also counts unread replies. To read, it opens the Comments tab, which puts Figma in Comment mode, and then switches back to your tab and tool; it never opens a thread, replies, or resolves, and it saves nothing. It needs a signed-in session and Figma's English UI.
 
 ### Changed
 
 - `inspect_nodes`, `get_visual_neighbors`, `capture`, `snapshot_layer`, `survey_frames`, `survey_thumbnails`, `export_asset`, and `export_assets` put back the right sidebar's tab and the tool you had once they are done, also after Stop. Until now they left the sidebar on Properties, and a call started in Comment mode left you on Move, since the Esc they press leaves Comment mode. They now leave Comment mode before they select layers or move the view, and go back to it and to the Comments tab at the end.
 - `capture` and `snapshot_layer` say why with `viewNote` when they could not put your view back: what Figma's screen reader mirror, the zoom label, the tool, and the selection count showed, with no names.
 - The overlay Figloo shows while it works says that it is Figloo automation reading the page for your coding agent, because you asked your agent to.
-- The README describes Figloo as a local helper that reads the tab you have open, with your own access, instead of comparing it with Figma's seats and limits, and a new "Terms and account risk" section explains that automating Figma's web UI may conflict with Figma's terms, which SECURITY.md links to.
+- The README describes Figloo as a helper for engineers who turn the Figma design they have open into code, reading that tab on their request with their own access, instead of comparing it with Figma's seats and limits, and a new "Terms and account risk" section explains that automating Figma's web UI may conflict with Figma's terms, which SECURITY.md links to.
 - The bridge protocol is 0.5.0, for `list_comments`. A 0.8 extension and a 0.9 server, or the other way around, refuse each other with `PROTOCOL_MISMATCH`, and `get_status` says which side to update.
+
+### Fixed
+
+- A tool call started in Comment mode left you in Move mode, on the Properties tab, and with the view moved. Figma's toolbar holds hidden copies of its tool buttons ahead of the ones on screen, so Figloo's click on Move landed on a copy and did nothing, and without the screen reader mirror, which Figma removes in Comment mode, the view could not be read. Figloo now clicks the buttons on screen, waits for the mirror after leaving Comment mode, and puts Comment mode and the Comments tab back at the end.
 
 ## [0.8.2] - 2026-12-10
 
@@ -237,7 +245,7 @@ The first published release since 0.1.0. It includes the changes made as 0.2.0 a
 - The toolbar icon and popup show the tab's status, the selected layer's path and children, and a prompt to copy for the agent.
 - `figloo-mcp pair` prints the pairing token and port to paste into the extension's options page.
 
-[Unreleased]: https://github.com/g761007/figloo/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/g761007/figloo/compare/v0.9.0...HEAD
 [0.4.1]: https://github.com/g761007/figloo/releases/tag/v0.4.1
 [0.4.0]: https://github.com/g761007/figloo/releases/tag/v0.4.0
 [0.3.2]: https://github.com/g761007/figloo/releases/tag/v0.3.2
