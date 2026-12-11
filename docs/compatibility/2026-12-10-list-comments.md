@@ -180,3 +180,53 @@ M4 之後改寫（`apps/extension/src/adapter/ui-state.ts`）：
 - 讀取時的遮罩標題改為「Figloo automation is reading this page for your coding agent」，並說明是使用者要 agent 做的。
 
 這些都只有單元測試，尚未在真實 Figma 上確認遮罩的文字。
+
+## 真實 Figma 上的探查：畫面還原、遮罩標題與預設關閉，2026-12-11
+
+同一個檔案與環境（view 權限、英文 UI、已登入、Dia），分支 f100bac 的建置（含 `viewNote`、`list_comments` 預設關閉與新的遮罩標題），`PROTOCOL_VERSION` 0.5.0。bridge 原由另一個閒置的 0.8.1 server 持有，第一次呼叫需要 Figma 的工具時接手，extension 約 14 秒後重新連上。起始狀態以 `orca computer` 點側邊欄分頁、工具列的 Move 與 Comment、Figma 的縮放選單（選單只有 50%、100%、200%，沒有輸入數值）設定；選取只在 Move 模式下點圖層列或空白畫布。所有步驟前後工具列的 N 都是 13。只記計數、布林值、縮放與 `viewNote`。
+
+### A. Comment 模式下畫面不還原的探查
+
+| # | 起始狀態 | 結果 |
+|---|---|---|
+| P4 | Move、有 1 個選取、5% | mirror（`role="main"`）存在：1 個子項目、25 個後代、3 個 frame 方框 |
+| P4 | 接著點 Comment 工具（分頁跟著換到 Comments） | 選取保留（焦點標籤仍是「1 item selected」、截圖中仍框著該 frame）；mirror 元素整個不在無障礙樹中，不是「有 mirror 但沒有方框」 |
+| P3 | Comments、Comment、有 1 個選取、5%，`capture` | `viewRestored` false；`viewNote`：「at the start, there is no screen reader mirror (zoom label 5%, tool Comment, 1 selected)」；縮放 5% → 89%；選取保留（`userSelectionRestored` true，之後仍是 1 個選取）；之後在 Comments、Comment |
+| P4 | 點 Move（分頁跟著換到 Properties），有 1 個選取、89% | mirror 立刻回來：1 個子項目、7 個後代、1 個 frame 方框 |
+| P4 | Move、點空白畫布清掉選取、89% | mirror 存在：1 個子項目、10 個後代、1 個 frame 方框（焦點標籤「Figma Design」，沒有選取） |
+| P2 | Properties、Move、沒有選取、200%，`capture` | `viewRestored` true，沒有 `viewNote`；之後 200%、沒有選取、Properties |
+| P4 | 接著點 Comment 工具，沒有選取、200% | mirror 元素不在無障礙樹中 |
+| P1 | Comments、Comment、沒有選取、200%，`capture` | `viewRestored` false；`viewNote`：「at the start, there is no screen reader mirror (zoom label 200%, tool Comment, 0 selected)」；縮放 200% → 89%；之後仍沒有選取、在 Comments |
+| P5 | Comments、Comment、沒有選取、200%（在 Comment 模式下以縮放選單設定），`snapshot_layer` `refresh: true` | 205 層、`complete: true`、`elapsedMs` 28439；`viewRestored` false；`viewNote` 與 P1 相同：「at the start, there is no screen reader mirror (zoom label 200%, tool Comment, 0 selected)」；縮放 200% → 89% |
+| P4 | P5 之後點 Move | mirror 回來（1 個子項目、5 個後代）；這次分頁沒有跟著換，仍是 Comments |
+
+結論：
+
+- **原因 1（沒有選取時 mirror 不放圖層）排除**：P2 沒有選取仍 `viewRestored` true，Move 模式下沒有選取時 mirror 也有 frame 方框。
+- **原因 2 成立，形式比原本的描述更強**：Comment 模式下 Figma 把 mirror 元素本身拿掉（note 是「there is no screen reader mirror」，不是「places no layer」），有沒有選取都一樣；手動點 Move 後 mirror 在下一次讀樹（約 1 秒內）就回來。
+- 三次的 note 都寫著讀畫面時工具仍是 Comment。依 `capture-ops.ts` 的順序，`keepingUi(…, true)` 先呼叫 `leaveCommentMode` 點 Move，等 `aria-pressed` 最多 1.5 秒，才 `userView`；所以 Figloo 合成的 Move 點擊在真實 Figma 上很可能沒有生效（或 1.5 秒內沒有標為按下），讀畫面時仍在 Comment 模式、沒有 mirror。這是由 note 與程式碼推得，沒有以 DOM 直接確認點擊是否送到。
+- 原因 3（縮放標籤與 mirror 不一致）、原因 4（還原沒有到達）沒有證據：note 都是開始時就沒有 mirror。原因 5 不適用（結果是 false，不是位置稍偏）。
+- 依擁有者的指示，這次只記錄原因，沒有修改程式碼；修正（例如讓離開 Comment 模式的點擊確實生效、等 mirror 出現後再讀畫面）另行決定。
+
+### B. 遮罩標題
+
+`list_comments` 讀取期間，以無障礙樹讀到 `<figloo-reading-overlay>` 的容器與標題都是「Figloo automation is reading this page for your coding agent」：相符。焦點在遮罩的 Stop 按鈕上。
+
+### C. `list_comments` 預設關閉
+
+| 步驟 | 結果 |
+|---|---|
+| 1. 關閉（設定檔沒有 `comments` 鍵） | 通過：回 `COMMENTS_DISABLED`，訊息與 hint 說明如何開啟；分頁（Comments）、工具（Move）、N 13 都沒有變化 |
+| 2. 開啟（逐位元組備份後加上 `"comments": true`，其他鍵保留） | 通過：不重新啟動就讀到 16 則、未讀 10、`complete: true`、`unreadable` 0、`uiOps` 3、`elapsedMs` 2040、`restored` 全為 true；作者全是「Author 1」，結果中沒有真實姓名；N 前後都是 13 |
+| 3. 再關閉（還原備份，`cmp` 與原檔相同） | 通過：不重新啟動就回 `COMMENTS_DISABLED` |
+
+結束時 `~/.figloo/config.json` 與原檔逐位元組相同（`cmp`）。
+
+### 結束狀態
+
+Figma 留在 Properties 分頁、Move 工具，縮放以縮放選單設為 50%，沒有選取，N 13。
+
+### 這次仍未驗證
+
+- Figloo 合成的 Move 點擊在真實 Figma 上是否送到、為何工具沒有換：需要 DOM 或 extension 的 log 才能確認。
+- 編號清單的項目符號、Stop 與 Esc、`survey_thumbnails`、登出的視窗、結構傾印，同前。
