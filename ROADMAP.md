@@ -2,7 +2,7 @@
 
 Where Figloo is going, by area and by release. Figloo is versioned 0.x: a minor version adds features, a patch fixes problems, and tools and results may still change between minor versions. [CHANGELOG.md](CHANGELOG.md) lists what each release changed. The detailed plan behind this roadmap, in Traditional Chinese, is [docs/plans/2026-10-06-productization-and-reliability.md](docs/plans/2026-10-06-productization-and-reliability.md).
 
-Current release: 0.8.2.
+Current release: 0.9.0.
 
 ## Principles
 
@@ -83,7 +83,14 @@ Next in this area, once real projects have used it: grouping a design's values b
 
 - Screenshots leave out comment pins again, now that Figma draws them in a shadow root.
 
-## 0.9 and later: compatibility and distribution
+## 0.9.0 (released): comments, opt-in
+
+- `list_comments` reads the comment threads of the page or the file from Figma's Comments panel. It is off until the user turns it on, the author field is "Author N" unless names are asked for, and the text comes as written.
+- Every tool that switches the right sidebar or the tool puts both back when it is done, and leaves Comment mode before it reads the view.
+- The overlay says it is Figloo automation working for the user's coding agent, and the README describes Figloo plainly, with a section on Figma's terms and the account risk.
+- The bridge protocol is 0.5.0.
+
+## 0.10 and later: compatibility and distribution
 
 - Figma UI languages other than English, starting with the parts that depend on English labels.
 - More Chromium browsers, and noticing a new generation of Figma's UI.
