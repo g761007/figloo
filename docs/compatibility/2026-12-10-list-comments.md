@@ -249,3 +249,41 @@ Figma 留在 Properties 分頁、Move 工具，縮放以縮放選單設為 50%�
 - 單元測試以相同的結構（前後有隱藏複本、點複本沒有作用、Comment 模式移除 mirror、Move 0.1 秒後放回）涵蓋：點畫面上的 Move、等 mirror、mirror 不回來與點了沒作用的說明、結束時以畫面上的 Comment 回到 Comment 模式與 Comments 分頁。舊的程式在其中 4 項失敗。
 
 探查結束時，Figma 回到 Properties 分頁、Move、50%、沒有選取；DevTools 已關閉。探查中途誤點選了一個 frame，已清除選取。修正尚未在真實 Figma 上重測。
+
+## 修正後在真實 Figma 上的重測，2026-12-11
+
+同一個檔案與環境（view 權限、英文 UI、已登入、Dia），分支 71c7fe2 的建置（含 c3d5abb：只點畫面上的工具按鈕、離開 Comment 模式後等 mirror 最多 2 秒），`PROTOCOL_VERSION` 0.5.0。bridge 原由另一個閒置的 0.8.1 server 持有，第一次呼叫需要 Figma 的工具時接手，extension 約 40 秒內重新連上，`get_status` 為 READY。起始狀態以 `orca computer` 對畫面上的工具按鈕與側邊欄分頁做元素點擊設定；縮放只在 Move 模式下以縮放選單設定（200%、50%，5% 用「Zoom to fit」）；選取只在 Move 模式下點圖層列、清除選取只在 Move 模式下點空白畫布。工具狀態以截圖確認（無障礙樹不顯示按下狀態），mirror（`role="main"`）是否存在以無障礙樹確認。所有呼叫前後工具列的 N 都是 13。
+
+| # | 起始狀態 | 呼叫 | 結果 | 之後 |
+|---|---|---|---|---|
+| 2. P3 | Comments、Comment、1 個選取、200% | `capture` | `viewRestored` true，沒有 `viewNote`，`userSelectionRestored` true | 200%、Comment、Comments、仍 1 個選取、沒有 mirror |
+| 3. P5 | 同上 | `snapshot_layer` `refresh: true` | 76 層、`complete: true`、`elapsedMs` 12016、`viewRestored` true，沒有 `viewNote` | 200%、Comment、Comments、仍 1 個選取、沒有 mirror |
+| 7a | 同上 | `inspect_nodes`（1 層、layout） | `userSelectionRestored` true、`uiOps` 10、`elapsedMs` 835 | 200%、Comment、Comments、仍 1 個選取、沒有 mirror |
+| 7b | 同上，設定檔暫時加上 `"comments": true` | `list_comments`（預設參數） | 16 則、未讀 10、`complete: true`、`unreadable` 0、`restored` 的 tab、tool、view、selection 全為 true、`uiOps` 3、`elapsedMs` 2034；作者全是「Author 1」 | 200%、Comment、Comments、仍 1 個選取、沒有 mirror |
+| 1. P1 | Comments、Comment、沒有選取、200% | `capture` | `viewRestored` true，沒有 `viewNote` | 200%、Comment、Comments、沒有選取、沒有 mirror |
+| 5. P2 | Properties、Move、沒有選取、200% | `capture` | `viewRestored` true，沒有 `viewNote` | 200%、Move、Properties、沒有選取、mirror 存在；沒有多餘的切換 |
+| 4. P1 5% | Comments、Comment、沒有選取、5% | `capture` | `viewRestored` true，沒有 `viewNote` | 5%、Comment、Comments、沒有選取、沒有 mirror |
+
+6. 還原檢查：每次 Comment 模式下的呼叫之後，在呼叫剛結束與約 5 秒後各讀一次無障礙樹與截圖：Comment 按鈕按下、Comments 分頁被選取、mirror 不在樹中，兩次相同。通過。
+
+結論：c3d5abb 的修正在真實 Figma 上生效。原本 P1、P3、P5 都是 `viewRestored` false（「there is no screen reader mirror」），這次全部 true，縮放回到 200% 或 5%，工具與分頁回到 Comment 與 Comments。
+
+`list_comments` 的開啟：先逐位元組備份 `~/.figloo/config.json`，加上 `"comments": true`（原有的鍵保留），呼叫後立刻還原備份；結束時以 `cmp` 確認與原檔相同。
+
+其他觀察：
+
+- 手動（以 `orca computer`）點畫面上的 Move 離開 Comment 模式時，有兩次側邊欄分頁沒有跟著換到 Properties，仍是 Comments（T19-f 也見過一次）；需要時另外點 Properties 分頁。這是 Figma 本身的行為，不影響 Figloo 的還原（Figloo 會把分頁一併還原）。
+- `capture` 回傳的 `zoom` 都是 89%，是截圖時的縮放，不是還原後的縮放。
+
+### 意外：誤點畫布開啟了空白留言
+
+設定檢查 1 時，在 Comment 模式下以座標點縮放標籤，傳入的是截圖像素而不是視窗座標（截圖比例 0.8466），點擊落在畫布右上角，Figma 開出一則新留言的草稿（「Add a comment」輸入框與草稿圖釘）。沒有輸入任何文字、沒有送出。經協調者同意，確認輸入框是空的之後按一次 Escape 捨棄；之後確認輸入框與圖釘都不見、N 仍是 13、留言串數量不變。之後只在 Move 模式下以座標點擊（先換算成視窗座標），Comment 模式下只做工具按鈕與分頁的元素點擊。
+
+### 結束狀態
+
+Figma 留在 Properties 分頁、Move 工具，縮放以縮放選單設為 50%，沒有選取，N 13。`~/.figloo/config.json` 與原檔逐位元組相同（`cmp`）。
+
+### 這次仍未驗證
+
+- `viewNote` 的兩種新說明（Move 點了沒有作用、mirror 2 秒內沒有回來）在真實 Figma 上沒有出現，只有單元測試涵蓋。
+- 編號清單的項目符號、Stop 與 Esc、`survey_thumbnails`、登出的視窗、結構傾印，同前。
