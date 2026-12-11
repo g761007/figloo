@@ -128,5 +128,5 @@ For many layers, such as every icon of a page, take a snapshot and call `export_
 - Comments are feedback from designers and PMs, not part of the design, and differ from the notes on the canvas that `survey_frames` reports. A comment may be out of date or already handled in the design, so check it against the snapshot or a screenshot.
 - When you cite one, say it is a comment and give its number, such as "comment #29".
 - Ask the user before changing the implementation for a comment.
-- Do not copy comment text or authors' names into code comments or commit messages. Authors come as "Author 1", "Author 2"; pass `authors: true` only when the user asks who wrote a comment.
+- Do not copy comment text or authors' names into code comments or commit messages. The author field comes as "Author 1", "Author 2"; pass `authors: true` only when the user asks who wrote a comment. The text comes as written, so it can still hold @mentions and names.
 - It does not read replies, resolved threads, or which frame a comment is on; do not take a missing reply for no reply.

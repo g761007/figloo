@@ -52,7 +52,7 @@ Figloo never edits the design. It selects and expands layers, zooms, and switche
 
 Figloo has no server, no account, and no telemetry. The extension talks only to the local server, and the server returns what it reads only to the agent that called the tool. What the agent does with that content, such as sending it to its model provider, is up to the agent and its provider, so check their data policies before using Figloo on confidential designs.
 
-Comments are other people's words with their names, so `list_comments` is off until the user adds `"comments": true` to `~/.figloo/config.json`, which the server reads on every call. Once on, it hands the text and the page name of each thread it reads to the agent, and so possibly to its model provider; authors' names go along only when the call asks for them with `authors: true`. It reads the threads of the page shown by default, and never the replies.
+Comments are other people's words with their names, so `list_comments` is off until the user adds `"comments": true` to `~/.figloo/config.json`, which the server reads on every call. Once on, it hands the text and the page name of each thread it reads to the agent, and so possibly to its model provider. With `authors: false`, the default, only the author field is replaced with "Author 1", "Author 2"; authors' names go along only when the call asks for them with `authors: true`. The text is passed as it is, so any @mention or name someone typed in a comment reaches the agent too. It reads the threads of the page shown by default, and never the replies.
 
 Figloo automates Figma's web UI, which Figma's terms may not allow; the README's [Terms and account risk](README.md#terms-and-account-risk) says what that means for your account.
 

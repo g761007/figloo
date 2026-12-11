@@ -1284,7 +1284,10 @@ export type CommentScope = z.infer<typeof CommentScopeSchema>;
 export const ListCommentsParamsSchema = z.object({
   scope: CommentScopeSchema,
   limit: z.number().int().positive().max(MAX_COMMENT_LIMIT),
-  /** False: authors become "Author 1", "Author 2" in the order they appear, consistent within one call; names never leave the page. */
+  /**
+   * False: the author field becomes "Author 1", "Author 2" in the order they appear, consistent within one call, so the author field's
+   * names never leave the page. The comment text is sent as it is, with any @mention or name typed in it.
+   */
   authors: z.boolean(),
 });
 export type ListCommentsParams = z.infer<typeof ListCommentsParamsSchema>;
