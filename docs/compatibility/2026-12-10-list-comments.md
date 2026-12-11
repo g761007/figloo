@@ -230,3 +230,22 @@ Figma 留在 Properties 分頁、Move 工具，縮放以縮放選單設為 50%�
 
 - Figloo 合成的 Move 點擊在真實 Figma 上是否送到、為何工具沒有換：需要 DOM 或 extension 的 log 才能確認。
 - 編號清單的項目符號、Stop 與 Esc、`survey_thumbnails`、登出的視窗、結構傾印，同前。
+
+## Move 的點擊為何沒有生效，2026-12-11
+
+在真實 Figma 上（同一個檔案與環境，Dia 的 DevTools console 只讀 DOM，並對 Move 與 Comment 按鈕派發事件）確認：
+
+- 工具列只有一個 `[role="toolbar"][aria-label="Editor"]`，但裡面有三排 Move、Hand tool、Comment 按鈕：中間一排在畫面上，前後兩排是隱藏的複本（按鈕與所在的列都是 `aria-hidden="true"`，`visibility: hidden`），應該是 Figma 用來量版面的。隱藏的複本與畫面上的按鈕顯示相同的 `aria-pressed`。
+- 隱藏的第一排在文件順序中排在畫面上那排之前，所以 `querySelector` 與 Figloo 的 `tools()` 找到的第一個 Move 與 Comment 都是隱藏的複本。
+- 在 Comment 模式下，對隱藏的 Move 派發與 `synthesizeClick` 相同的事件（pointerdown、mousedown、pointerup、mouseup、click），1.5 秒後仍是 Comment 模式、沒有 mirror、分頁仍是 Comments。對畫面上的 Move 派發同樣的事件，100 ms 內就換到 Move、mirror 回來、分頁換到 Properties。對畫面上的 Comment 派發，300 ms 內回到 Comment 模式與 Comments 分頁，mirror 消失。
+- 所以原因是點到隱藏的複本，不是事件種類、`isTrusted` 或時間。工具列的狀態讀得到（複本的 `aria-pressed` 相同），所以 viewNote 寫的是「tool Comment」。T19-c 之後結束時回到 Comment 模式，是靠點 Comments 分頁，不是靠點 Comment 工具。
+- 另外：側邊欄分頁的 `textContent` 是標籤重複兩次（例如「CommentsComments」），比對時兩邊用同一種讀法，不影響還原。
+
+修正（c3d5abb）：
+
+- 只用畫面上的工具按鈕：略過自己或祖先是 `aria-hidden="true"` 的按鈕，找 Comment 工具、按下的工具與要點的工具都一樣。
+- 離開 Comment 模式後，等 mirror 出現，最多 2 秒（真實 Figma 約 0.1 秒），再讀畫面。
+- viewNote：Move 點了仍在 Comment 模式時寫「as Figloo's click on Move did not leave Comment mode」；mirror 2 秒內沒有回來時寫「not even 2 s after leaving Comment mode」。
+- 單元測試以相同的結構（前後有隱藏複本、點複本沒有作用、Comment 模式移除 mirror、Move 0.1 秒後放回）涵蓋：點畫面上的 Move、等 mirror、mirror 不回來與點了沒作用的說明、結束時以畫面上的 Comment 回到 Comment 模式與 Comments 分頁。舊的程式在其中 4 項失敗。
+
+探查結束時，Figma 回到 Properties 分頁、Move、50%、沒有選取；DevTools 已關閉。探查中途誤點選了一個 frame，已清除選取。修正尚未在真實 Figma 上重測。
