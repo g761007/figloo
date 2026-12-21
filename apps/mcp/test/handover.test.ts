@@ -3,7 +3,8 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HANDED_OVER_CLOSE_CODE, PROTOCOL_VERSION, sessionLabel } from "@figloo/protocol";
 import type { Bridge } from "../src/bridge.js";
-import { TOKEN, hello, openFakeExtension, runReconnectingExtension, startBridge } from "./helpers.js";
+import { buildStatusReport } from "../src/server.js";
+import { TOKEN, hello, openFakeExtension, pairFakeExtension, runReconnectingExtension, sampleTab, startBridge } from "./helpers.js";
 
 const cleanups: Array<() => unknown> = [];
 afterEach(async () => {
@@ -259,6 +260,38 @@ describe("a holder older than the extension", () => {
     const error = alpha.request("refresh_tabs");
     await expect(error).rejects.toMatchObject({ code: "PROTOCOL_MISMATCH", message: expect.stringContaining("update the MCP server") });
     await until(() => !alpha.listening);
+  });
+
+  it("ignores a newer protocol from a connection without the pairing token: keeps the port and what it reports", async () => {
+    const alpha = await bridgeOn(0, "alpha");
+    // An older extension was turned away before, which get_status reports.
+    const older = await openFakeExtension(alpha.port);
+    older.send(hello({ protocolVersion: "0.1.0", extensionVersion: "0.1.0" }));
+    expect((await older.closed).code).toBe(4001);
+    const before = { lastError: alpha.lastError, rejected: alpha.rejected };
+    expect(before.rejected).toMatchObject({ reason: "protocol", extensionVersion: "0.1.0" });
+
+    const stranger = await openFakeExtension(alpha.port);
+    stranger.send(hello({ ...newer, token: "wrong" }));
+    expect(await stranger.next((m) => m.type === "error")).toMatchObject({ code: "UNAUTHORIZED", message: "pairing token rejected" });
+    expect((await stranger.closed).code).toBe(4003);
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(alpha.listening).toBe(true);
+    expect({ lastError: alpha.lastError, rejected: alpha.rejected }).toEqual(before);
+  });
+
+  it("keeps waiting for the extension after a takeover when a connection without the pairing token arrives first", async () => {
+    const alpha = await bridgeOn(0, "alpha");
+    const beta = await bridgeOn(alpha.port, "beta");
+    const port = alpha.port;
+    setTimeout(() => {
+      void openFakeExtension(port).then((stranger) => stranger.send(hello({ ...newer, token: "wrong" })));
+      setTimeout(() => extensionOn(port), 700);
+    }, 300);
+
+    await expect(beta.request("refresh_tabs")).resolves.toEqual({ tabs: [] });
+    expect(beta.lastError).toBeNull();
   });
 
   it("keeps the port when the extension is the older side", async () => {

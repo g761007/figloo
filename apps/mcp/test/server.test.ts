@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { StatusReportSchema, sessionLabel } from "@figloo/protocol";
 import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -11,6 +11,7 @@ import { hello, openFakeExtension, pairFakeExtension, runReconnectingExtension, 
 const bridges: Bridge[] = [];
 const extensions: Array<{ stop: () => void }> = [];
 afterEach(async () => {
+  vi.useRealTimers();
   for (const extension of extensions.splice(0)) extension.stop();
   await Promise.all(bridges.splice(0).map((bridge) => bridge.stop()));
 });
@@ -74,7 +75,7 @@ describe("get_status", () => {
     const report = await callGetStatus(bridge);
     expect(report.status).toBe("DISCONNECTED");
     expect(report.bridge).toEqual({ listening: true, port: bridge.port, error: null, role: "holder", holder: bridge.session });
-    expect(report.hint).toMatch(/figloo-mcp pair/);
+    expect(report.hint).toBe("The Figloo extension has not connected. Install it, run `figloo-mcp pair`, and paste the token and port into the extension options page.");
   });
 
   it("asks the extension for fresh tabs and reports READY", async () => {
@@ -146,13 +147,19 @@ describe("get_status", () => {
     expect(report.hint).toMatch(/update the Figloo plugin or server to 9\.1\.0.*leaves port \d+ free for a session running a newer Figloo/);
   });
 
-  it("asks to pair again when the extension offers a token the server does not accept, and forgets that once it connects", async () => {
+  it("records nothing about a connection with a token the server does not accept, and still says how to pair", async () => {
     const bridge = await startBridge();
     bridges.push(bridge);
     const wrong = await openFakeExtension(bridge.port);
     wrong.send(hello({ token: "old-token" }));
     await wrong.closed;
-    expect((await callGetStatus(bridge)).hint).toMatch(/pairing token this server does not accept.*figloo-mcp pair/);
+    // Anything local can offer a wrong token, so it must not change what get_status reports.
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(Date.now() + 20_000);
+    const disconnected = await callGetStatus(bridge);
+    expect(disconnected.extension).toMatchObject({ rejected: null, lastError: null });
+    expect(disconnected.hint).toMatch(/has not connected\. Install it, run `figloo-mcp pair`/);
+    vi.useRealTimers();
 
     const ext = await pairFakeExtension(bridge.port);
     void ext.next((m) => m.type === "request").then((request) => {

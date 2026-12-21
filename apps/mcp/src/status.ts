@@ -150,14 +150,11 @@ function duration(ms: number): string {
   return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
-/** Why the bridge turned the extension away, and which side the user should update or pair again. */
+/** Why the bridge turned the extension away, and which side the user should update. */
 function rejectedHint(report: StatusReport): string | null {
   const rejected = report.extension.rejected;
   if (!rejected) return null;
   const extension = `The Figloo extension ${rejected.extensionVersion}`;
-  if (rejected.reason === "token") {
-    return `${extension} offered a pairing token this server does not accept. Ask the user to run \`figloo-mcp pair\` and paste the token and port into the extension options page.`;
-  }
   // A server that let go of the port knows no holder, so it speaks for itself.
   const server = report.bridge.holder?.serverVersion ?? "this server's version";
   const speaks = `${extension} speaks bridge protocol ${rejected.protocolVersion}, and ${report.bridge.holder ? `the server ${server}` : "this server"} speaks ${report.protocolVersion}.`;

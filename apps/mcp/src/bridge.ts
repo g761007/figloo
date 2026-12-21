@@ -113,8 +113,8 @@ export class Bridge {
   listenError: string | null = null;
   lastDisconnectAt: number | null = null;
   lastError: string | null = null;
-  /** The last extension this bridge turned away, and why, until an extension connects. */
-  rejected: { reason: "protocol" | "token"; extensionVersion: string; protocolVersion: string } | null = null;
+  /** The last extension this bridge turned away for its protocol version, until an extension connects; one without the pairing token is not recorded. */
+  rejected: { reason: "protocol"; extensionVersion: string; protocolVersion: string } | null = null;
   /** When a call of this session last made it take the port, and from whom; null after it handed the port over. */
   claim: Claim | null = null;
   /** This server's session; index.ts fills in `client` once the MCP client initialized. */
@@ -270,7 +270,7 @@ export class Bridge {
   private notConnected(startedAt: number): BridgeError {
     // Turned away during this call: say why rather than that it is not connected.
     if (this.rejected && this.rejectedAt !== null && this.rejectedAt >= startedAt && this.lastError) {
-      return new BridgeError(this.rejected.reason === "protocol" ? "PROTOCOL_MISMATCH" : "UNAUTHORIZED", this.lastError);
+      return new BridgeError("PROTOCOL_MISMATCH", this.lastError);
     }
     if (!this.listening) return new BridgeError("NOT_CONNECTED", `this session does not hold port ${this.port}; call get_status`);
     if (this.recentlyClaimed && this.claim) {
@@ -553,20 +553,19 @@ export class Bridge {
           this.fail(ws, "UNAUTHORIZED", "first message must be hello", 4003);
           return;
         }
-        const versions = { extensionVersion: message.extensionVersion, protocolVersion: message.protocolVersion };
+        // First, so that a local process without the pairing token cannot change what get_status
+        // reports, cut short a wait for the extension, or make this server let go of the port.
+        if (!tokenMatches(message.token, this.options.token)) {
+          this.refuse(ws, "UNAUTHORIZED", "pairing token rejected", 4003);
+          return;
+        }
         if (!protocolCompatible(message.protocolVersion, PROTOCOL_VERSION)) {
-          this.rejected = { reason: "protocol", ...versions };
+          this.rejected = { reason: "protocol", extensionVersion: message.extensionVersion, protocolVersion: message.protocolVersion };
           this.rejectedAt = Date.now();
           const serverOlder = compareVersions(message.protocolVersion, PROTOCOL_VERSION) > 0;
           const detail = `extension ${message.extensionVersion} speaks protocol ${message.protocolVersion}, server ${this.options.serverVersion} speaks ${PROTOCOL_VERSION}; update ${serverOlder ? "the MCP server" : "the extension"}`;
           this.fail(ws, "PROTOCOL_MISMATCH", detail, 4001);
           if (serverOlder) this.yieldPort();
-          return;
-        }
-        if (!tokenMatches(message.token, this.options.token)) {
-          this.rejected = { reason: "token", ...versions };
-          this.rejectedAt = Date.now();
-          this.fail(ws, "UNAUTHORIZED", "pairing token rejected", 4003);
           return;
         }
         authenticated = true;
@@ -647,6 +646,11 @@ export class Bridge {
 
   private fail(ws: WebSocket, code: BridgeErrorCode, message: string, closeCode: number): void {
     this.lastError = message;
+    this.refuse(ws, code, message, closeCode);
+  }
+
+  /** Closes a connection with `code` without recording it as the bridge's last error. */
+  private refuse(ws: WebSocket, code: BridgeErrorCode, message: string, closeCode: number): void {
     this.options.log(`closing connection: ${code} ${message}`);
     const error: ServerMessage = { type: "error", code, message };
     try {
