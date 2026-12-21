@@ -2,13 +2,10 @@ import { HANDED_OVER_CLOSE_CODE, PROTOCOL_VERSION, ServerMessageSchema, type Ext
 import { agentLine } from "../action.js";
 import { DEFAULT_PORT, type ConnectionState } from "../state.js";
 import { handleRequest } from "./operations.js";
+import { reconnectDelay } from "./reconnect.js";
 import { applyAction, pushTabs, refreshAllTabs, tabs } from "./tabs.js";
 
 export const RECONNECT_ALARM = "figloo-reconnect";
-const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
-const REJECTED_RETRY_MS = 60_000;
-/** The session that took over listens within moments, and its tool call is waiting for this extension. */
-const HANDOVER_RETRY_MS = 200;
 
 interface Settings {
   token: string;
@@ -81,26 +78,13 @@ export async function connect(): Promise<void> {
     const wasConnected = state.phase === "connected";
     setPhase("disconnected");
     state.connectedAt = null;
-    if (event.code === HANDED_OVER_CLOSE_CODE) {
-      state.lastHandoverAt = Date.now();
-      scheduleReconnect(HANDOVER_RETRY_MS);
-      return;
-    }
+    if (event.code === HANDED_OVER_CLOSE_CODE) state.lastHandoverAt = Date.now();
     // The bridge's error message, such as which side to update, says more than the close reason.
-    if (event.code >= 4000 && event.reason && !state.lastError?.startsWith(`${event.reason}:`)) state.lastError = `${event.code} ${event.reason}`;
-    // Unauthorized or incompatible: retry slowly so a bad token does not hammer the bridge.
-    if (event.code === 4001 || event.code === 4003) {
-      scheduleReconnect(REJECTED_RETRY_MS);
-      return;
-    }
-    scheduleReconnect(wasConnected ? BACKOFF_MS[0] : nextBackoff());
+    else if (event.code >= 4000 && event.reason && !state.lastError?.startsWith(`${event.reason}:`)) state.lastError = `${event.code} ${event.reason}`;
+    const { delayMs, attempts } = reconnectDelay(event.code, wasConnected, state.attempts);
+    state.attempts = attempts;
+    scheduleReconnect(delayMs);
   });
-}
-
-function nextBackoff(): number {
-  const delay = BACKOFF_MS[Math.min(state.attempts, BACKOFF_MS.length - 1)];
-  state.attempts += 1;
-  return delay;
 }
 
 function scheduleReconnect(delayMs: number): void {
