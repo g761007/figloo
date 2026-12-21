@@ -8,7 +8,7 @@
     "figloo-mcp": "dist/index.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/write-version.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "docs:tools": "UPDATE_TOOL_DOCS=1 vitest run test/tool-docs.test.ts"

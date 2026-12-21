@@ -6,15 +6,15 @@ Every tool returns its result as JSON text and as `structuredContent`. A failed 
 
 ## get_status
 
-Report whether the Figloo browser extension is connected, which Figma design tabs are open, and what each tab can read. Call this first. Each tab lists its limitations: what Figloo cannot do there, such as in a guest session or with Figma's screen reader mirror off, the tools that fail or do less, and what the user can do about it.
+Report whether the Figloo browser extension is connected, which Figma design tabs are open, and what each tab can read. Call this first. When another agent session holds Figloo and has been idle for 10 seconds, this takes it over, as any Figma tool would, and waits a few seconds for the extension; while that session is working, the status is BUSY with when to try again. Each tab lists its limitations: what Figloo cannot do there, such as in a guest session or with Figma's screen reader mirror off, the tools that fail or do less, and what the user can do about it.
 
 No parameters.
 
 | Result field | Type |
 |---|---|
-| `status` | "DISCONNECTED" or "NO_DESIGN_TAB" or "LOADING" or "READY" or "DEGRADED" or "INCOMPATIBLE" |
+| `status` | "DISCONNECTED" or "NO_DESIGN_TAB" or "LOADING" or "READY" or "DEGRADED" or "INCOMPATIBLE" or "BUSY" |
 | `protocolVersion` | string |
-| `bridge` | object with listening, port, error, role, holder |
+| `bridge` | object with listening, port, error, role, holder, holderIdleInMs |
 | `extension` | object with connected, extensionVersion, userAgent, connectedAt, lastDisconnectAt, lastError, rejected |
 | `tabs` | array of object with tabId, windowId, url, title, fileKey, fileName, nodeIdFromUrl, readiness, access, uiLocale, capabilities, layerRowCount, visible, probedAt, detail, missingAnchors, limitations |
 | `tabsFresh` | boolean |

@@ -19,10 +19,11 @@ Pick the flow from the request:
 
 ### 1. Connect
 
-Call `get_status`. Done when you have the `tabId` of a `READY` or `DEGRADED` tab.
+Call `get_status`. Done when you have the `tabId` of a `READY` or `DEGRADED` tab. When another agent session holds Figloo and has been idle for 10 seconds, `get_status` takes it over for you and lists fresh tabs, so another session alone never means you have to stop.
 
 - A prompt the user pasted names a `tabId`: use it. Several design tabs and no prompt: ask the user which file.
-- `bridge.role` is `standby`: another agent session holds Figloo. Your first Figma tool call takes over once that session has been idle for 10 seconds; on `BUSY`, tell the user which session holds it and retry shortly.
+- `status` is `BUSY`: another session is working with Figloo right now. Call `get_status` again after `bridge.holderIdleInMs` (a few seconds when it is null); tell the user which session holds it only if it stays busy.
+- A Figma tool returns `NOT_CONNECTED` with `retry: "yes"`: this session just took Figloo over and the extension is reconnecting. Call it again in a few seconds instead of asking the user.
 - Otherwise follow `hint`.
 
 ### 2. Settle the scope

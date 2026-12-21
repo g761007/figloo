@@ -334,20 +334,32 @@ try {
     { timeoutMs: 10_000, intervalMs: 500, label: "the tooltip to report the agent as connected again" },
   );
 
-  // A second session's server stands by, takes the extension over once the first session has been
-  // idle for 10 seconds, and the first takes it back on its own when the second exits.
+  // A second session's server stands by. Its get_status reports BUSY while the first session used
+  // Figloo in the last 10 seconds, then takes the extension over; when the second exits, the port
+  // stays free until the first session needs Figma again.
+  await getStatus(client);
   const second = await startMcp(configDir, port, "second");
   try {
-    const standby = await getStatus(second);
-    assert(standby.bridge.role === "standby" && standby.bridge.holder?.project === "first", `the second server stands by and names the holder (got ${JSON.stringify(standby.bridge)})`);
-    assert(standby.tabs.some((t) => t.tabId === figmaTabId) && standby.tabsFresh === false, `the second server lists the holder's tabs without taking over (got ${JSON.stringify(standby.tabs.map((t) => t.tabId))})`);
-    await new Promise((r) => setTimeout(r, 10_500));
-    const started = Date.now();
+    const busyReport = await getStatus(second);
+    assert(
+      busyReport.status === "BUSY" && busyReport.bridge.role === "standby" && busyReport.bridge.holder?.project === "first" && typeof busyReport.bridge.holderIdleInMs === "number",
+      `the second server reports BUSY, names the holder, and says when it will be idle (got ${busyReport.status} ${JSON.stringify(busyReport.bridge)})`,
+    );
+    assert(busyReport.tabs.some((t) => t.tabId === figmaTabId) && busyReport.tabsFresh === false, `the second server lists the holder's tabs while it is busy (got ${JSON.stringify(busyReport.tabs.map((t) => t.tabId))})`);
+    await new Promise((r) => setTimeout(r, busyReport.bridge.holderIdleInMs + 500));
+    let started = Date.now();
+    const takenReport = await getStatus(second);
+    assert(
+      takenReport.bridge.role === "holder" && takenReport.extension.connected && takenReport.tabsFresh && takenReport.tabs.some((t) => t.tabId === figmaTabId),
+      `the second session's get_status takes the extension over and lists fresh tabs (got ${takenReport.status} ${JSON.stringify(takenReport.bridge)}, hint ${takenReport.hint})`,
+    );
+    log(`second session's get_status took the extension over in ${Date.now() - started} ms, status ${takenReport.status}`);
+    started = Date.now();
     // After the reload the guest's Figma UI is minimized again, so the tab may answer UI_NOT_READY;
     // any answer from the tab shows that the request went through the second server.
     const taken = toolErrorOf(await second.callTool({ name: "list_pages", arguments: { tabId: figmaTabId } }));
     assert(!["NOT_CONNECTED", "BUSY", "TIMEOUT"].includes(taken?.code), `the second session takes the extension over and reaches the tab (got ${JSON.stringify(taken)})`);
-    log(`second session took the extension over in ${Date.now() - started} ms`);
+    log(`second session reached the tab in ${Date.now() - started} ms`);
     const busy = toolErrorOf(await client.callTool({ name: "list_pages", arguments: { tabId: figmaTabId } }));
     assert(busy?.code === "BUSY" && busy.message.includes("second"), `the first session hears that Figloo is working for the second (got ${JSON.stringify(busy)})`);
     const secondLabel = sessionLabel((await getStatus(second)).bridge.holder);
@@ -369,15 +381,28 @@ try {
   } finally {
     await second.close();
   }
-  // Without calling get_status, which would take the free port itself: the first server's retry must.
+  // The first session no longer watches the port, so it stays free until the first session needs Figma.
+  action = await waitFor(
+    async () => {
+      const value = await actionState(worker, figmaTabId);
+      return { ok: value.title.includes("Agent: not connected"), value };
+    },
+    { timeoutMs: 10_000, intervalMs: 500, label: "the tooltip to report no agent after the second session exits" },
+  );
+  await new Promise((r) => setTimeout(r, 4_000));
+  action = await actionState(worker, figmaTabId);
+  assert(action.title.includes("Agent: not connected"), `the first session leaves the free port alone (got ${JSON.stringify(action.title)})`);
+  const started = Date.now();
+  status = await getStatus(client);
+  assert(status.bridge.role === "holder" && status.extension.connected && status.tabsFresh, `the first session's get_status takes the free port and the extension reconnects (got ${status.status} ${JSON.stringify(status.bridge)}, hint ${status.hint})`);
+  log(`the first session's get_status took the free port, extension back in ${Date.now() - started} ms`);
   action = await waitFor(
     async () => {
       const value = await actionState(worker, figmaTabId);
       return { ok: value.title.endsWith(agentLine), value };
     },
-    { timeoutMs: 15_000, intervalMs: 500, label: "the first session to take the extension back after the second exits" },
+    { timeoutMs: 10_000, intervalMs: 500, label: "the tooltip to name the first session again" },
   );
-  log("the first session took the extension back after the second exited");
 
   // Leaving the design file must restore the default icon for that tab.
   await figma.goto("about:blank");

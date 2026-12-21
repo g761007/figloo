@@ -4,6 +4,20 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 
 ## [Unreleased]
 
+### Changed
+
+- `get_status` takes Figloo over from another agent session that has been idle for 10 seconds, the way a Figma tool does, waits for the extension, and lists fresh tabs with the real status. While that session is working, it reports the new status `BUSY` with the session's name and, in `bridge.holderIdleInMs`, about when it will be idle. Until now a session that did not hold Figloo always reported `DISCONNECTED` with the tabs the other session last saw, which agents often took as Figloo being unavailable.
+- A session that does not hold Figloo no longer tries to take the port every 3 seconds. It takes it when one of its tools or `get_status` needs Figma, so the next session that needs Figma gets it, not whichever idle session tried first.
+- A server whose bridge protocol is older than the extension's lets go of the port when the extension refuses it, and takes it again only for its own calls, so it no longer keeps a newer session from the extension.
+- After taking the port, a call waits up to 12 seconds for the extension instead of 5, and a `NOT_CONNECTED` then says that the extension is on its way, with `retry: "yes"`, instead of asking the agent to involve the user. `BUSY` says about when the busy session will be idle, and `get_status` says after a takeover which session it took Figloo from, how long that session had been idle, and when its Figloo was older and had no extension connected.
+- The extension tries to reach the MCP server at least every 3 seconds instead of backing off to 30 seconds, and retries 5 seconds after a protocol mismatch instead of 60, since another session's server may take the port meanwhile.
+- The bridge checks the pairing token of a connection before anything else. A connection with a wrong token is refused and changes nothing `get_status` reports, so `get_status` no longer says that an extension offered a token the server does not accept; it says, as when no extension connected, to run `figloo-mcp pair` and paste the token and port into the extension. Any local program can offer a wrong token, and until now one could overwrite what `get_status` reported about the extension.
+- Right after a session starts, `get_status` without the extension says that it may connect within a few seconds before saying how to pair it, and after a takeover it says that the extension can take up to a minute when the browser has put it to sleep.
+
+### Fixed
+
+- A server run from `apps/mcp/dist` reported the version in `package.json` when it started rather than the one it was built from, so a checkout that moved to another commit after building reported the wrong `serverVersion`. `pnpm build` now records the version next to the build.
+
 ## [0.9.0] - 2026-12-11
 
 Agents can read the comment threads designers and PMs left in the file with `list_comments`, once you turn it on. Every tool that switches Figma's right sidebar or its tool now puts both back. The bridge protocol is now 0.5.0, so update the extension and the MCP server together, and restart agent sessions started before the update.

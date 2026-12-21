@@ -72,8 +72,13 @@ export interface ReconnectingExtension {
 /**
  * Keeps a paired connection to `port` the way the extension does, reconnecting 50 ms after
  * any close, and answers each request with `answer` (by default an empty tab list).
+ * `greeting` changes its hello, for example to speak another protocol version.
  */
-export function runReconnectingExtension(port: number, answer: (op: string) => unknown = () => ({ tabs: [] })): ReconnectingExtension {
+export function runReconnectingExtension(
+  port: number,
+  answer: (op: string) => unknown = () => ({ tabs: [] }),
+  greeting: Partial<Extract<ExtensionMessage, { type: "hello" }>> = {},
+): ReconnectingExtension {
   const closes: number[] = [];
   const welcomes: WelcomeMessage[] = [];
   let stopped = false;
@@ -82,7 +87,7 @@ export function runReconnectingExtension(port: number, answer: (op: string) => u
   const connect = () => {
     if (stopped) return;
     ws = new WebSocket(`ws://127.0.0.1:${port}/`, { headers: { origin: `chrome-extension://${EXTENSION_ID}` } });
-    ws.on("open", () => ws.send(JSON.stringify(hello())));
+    ws.on("open", () => ws.send(JSON.stringify(hello(greeting))));
     ws.on("message", (data) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === "welcome") welcomes.push(message);

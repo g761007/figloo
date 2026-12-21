@@ -48,7 +48,9 @@
 - 更新到 0.9.0 後，`get_status` 回報 `PROTOCOL_MISMATCH`：bridge 協定升到 0.5.0，extension 與 MCP server 都要是 0.9；更新前已啟動的 agent 工作階段要重新啟動。
 - `snapshot_layer` 回報 `SUBTREE_TOO_LARGE`：這個圖層中有超過 2,000 個圖層。請改為對訊息中列出的某個子層建立快照。
 - 在 Codex 中，`snapshot_layer` 在 60 秒後失敗：請調高 `tool_timeout_sec`，見[在 agent 中註冊 MCP 伺服器](installation.zh-TW.md#2-在-agent-中註冊-mcp-伺服器)。
-- 工具回報 `BUSY` 並寫出另一個工作階段：Figloo 正在服務那個工作階段，它正在工作，或在 10 秒內用過 Figloo。稍後再試，或先在那個工作階段完成工作。
+- 工具或 `get_status` 回報 `BUSY` 並寫出另一個工作階段：Figloo 正在服務那個工作階段，它正在工作，或在 10 秒內用過 Figloo。訊息會寫出大約多久後它會閒置；屆時 `get_status` 或工具就會接手 Figloo。到時再試，或先在那個工作階段完成工作。
+- 剛從另一個工作階段接手 Figloo 後，工具回報 `NOT_CONNECTED` 且 `retry: "yes"`：擴充功能正在重新連到這個工作階段，通常幾秒內就會連上；0.9.0 以前的擴充功能可能要等到一分鐘，多半是因為先前佔著連接埠的工作階段跑的是擴充功能拒絕的舊版 Figloo。請再呼叫一次工具或 `get_status`。
+- 工作階段不再盯著連接埠：持有 Figloo 的工作階段結束後，連接埠會空著，直到另一個工作階段的工具或 `get_status` 需要 Figma；在那之前，擴充功能會顯示沒有 agent 連線。跑 Figloo 0.9.0 或更早版本的工作階段仍會在幾秒內搶下空著的連接埠；其中跑的 Figloo 比擴充功能舊時，較新工作階段的下一次工具呼叫或 `get_status` 會在它閒置後把 Figloo 接回來。
 - `get_status` 或工具說連接埠由執行舊版 Figloo 的工作階段持有：那個工作階段啟動的是 Figloo 0.1.0，無法交接。請重新啟動或關閉那個工作階段。
 - 工具說持有 Figloo 的工作階段沒有回應：那個工作階段的伺服器卡住了。請關閉那個工作階段。
 - 安裝 plugin 後看不到 Figloo 的工具：plugin 無法下載對應版本的伺服器 bundle。`/plugin` 會列出錯誤；請確認那個版本的 GitHub release 有 `.mcpb` 檔案，而且你的電腦可以存取。

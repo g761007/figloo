@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "get_status",
-      "description": "Report whether the Figloo browser extension is connected, which Figma design tabs are open, and what each tab can read. Call this first. Each tab lists its limitations: what Figloo cannot do there, such as in a guest session or with Figma's screen reader mirror off, the tools that fail or do less, and what the user can do about it.",
+      "description": "Report whether the Figloo browser extension is connected, which Figma design tabs are open, and what each tab can read. Call this first. When another agent session holds Figloo and has been idle for 10 seconds, this takes it over, as any Figma tool would, and waits a few seconds for the extension; while that session is working, the status is BUSY with when to try again. Each tab lists its limitations: what Figloo cannot do there, such as in a guest session or with Figma's screen reader mirror off, the tools that fail or do less, and what the user can do about it.",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -18,7 +18,8 @@
               "LOADING",
               "READY",
               "DEGRADED",
-              "INCOMPATIBLE"
+              "INCOMPATIBLE",
+              "BUSY"
             ]
           },
           "protocolVersion": {
@@ -86,6 +87,12 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "holderIdleInMs": {
+                "type": [
+                  "number",
+                  "null"
                 ]
               }
             },
