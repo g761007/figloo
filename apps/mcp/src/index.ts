@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Bridge } from "./bridge.js";
@@ -8,10 +7,11 @@ import { formatDoctor, runDoctor } from "./doctor.js";
 import { createServer } from "./server.js";
 import { SnapshotStore } from "./snapshots.js";
 import { SurveyStore } from "./surveys.js";
+import { builtVersion } from "./versions.js";
 
 /** Set by `pnpm package`, whose single-file bundle has no package.json next to it. */
 declare const __FIGLOO_VERSION__: string | undefined;
-const VERSION: string = typeof __FIGLOO_VERSION__ === "string" ? __FIGLOO_VERSION__ : builtVersion();
+const VERSION: string = typeof __FIGLOO_VERSION__ === "string" ? __FIGLOO_VERSION__ : builtVersion(import.meta.url);
 const command = process.argv[2] ?? "serve";
 
 // Before the config is read, which would create it: doctor reports a missing one instead.
@@ -44,13 +44,3 @@ server.server.onclose = () => {
   void bridge.stop().finally(() => process.exit(0));
 };
 await server.connect(new StdioServerTransport());
-
-/** The version dist/ was built from, which `pnpm build` writes next to it; package.json for older builds. */
-function builtVersion(): string {
-  const require = createRequire(import.meta.url);
-  try {
-    return (require("./version.json") as { version: string }).version;
-  } catch {
-    return (require("../package.json") as { version: string }).version;
-  }
-}
