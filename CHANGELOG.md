@@ -4,6 +4,10 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-21
+
+An agent session that sits idle no longer keeps Figloo from a new one: `get_status` takes Figloo over the way a Figma tool does, reports `BUSY` with about when a working session will be idle, and the extension reconnects within seconds. The bridge protocol is still 0.5.0, so a 0.9.0 server works with the 0.9.1 extension and the other way around. Restart agent sessions started before the update, since a 0.9.0 server still takes a free port within a few seconds.
+
 ### Changed
 
 - `get_status` takes Figloo over from another agent session that has been idle for 10 seconds, the way a Figma tool does, waits for the extension, and lists fresh tabs with the real status. While that session is working, it reports the new status `BUSY` with the session's name and, in `bridge.holderIdleInMs`, about when it will be idle. Until now a session that did not hold Figloo always reported `DISCONNECTED` with the tabs the other session last saw, which agents often took as Figloo being unavailable.
@@ -259,7 +263,7 @@ The first published release since 0.1.0. It includes the changes made as 0.2.0 a
 - The toolbar icon and popup show the tab's status, the selected layer's path and children, and a prompt to copy for the agent.
 - `figloo-mcp pair` prints the pairing token and port to paste into the extension's options page.
 
-[Unreleased]: https://github.com/g761007/figloo/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/g761007/figloo/compare/v0.9.1...HEAD
 [0.4.1]: https://github.com/g761007/figloo/releases/tag/v0.4.1
 [0.4.0]: https://github.com/g761007/figloo/releases/tag/v0.4.0
 [0.3.2]: https://github.com/g761007/figloo/releases/tag/v0.3.2

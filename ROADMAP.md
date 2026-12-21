@@ -2,7 +2,7 @@
 
 Where Figloo is going, by area and by release. Figloo is versioned 0.x: a minor version adds features, a patch fixes problems, and tools and results may still change between minor versions. [CHANGELOG.md](CHANGELOG.md) lists what each release changed. The detailed plan behind this roadmap, in Traditional Chinese, is [docs/plans/2026-10-06-productization-and-reliability.md](docs/plans/2026-10-06-productization-and-reliability.md).
 
-Current release: 0.9.0.
+Current release: 0.9.1.
 
 ## Principles
 
@@ -89,6 +89,12 @@ Next in this area, once real projects have used it: grouping a design's values b
 - Every tool that switches the right sidebar or the tool puts both back when it is done, and leaves Comment mode before it reads the view.
 - The overlay says it is Figloo automation working for the user's coding agent, and the README describes Figloo plainly, with a section on Figma's terms and the account risk.
 - The bridge protocol is 0.5.0.
+
+## 0.9.1 (released): idle sessions stop blocking new ones
+
+- `get_status` takes Figloo over from an idle session and reports `BUSY` with an estimate while another session works.
+- Sessions no longer poll for the port, an older server lets go of it when the extension refuses it, and the extension reconnects within seconds.
+- The bridge protocol is still 0.5.0.
 
 ## 0.10 and later: compatibility and distribution
 
