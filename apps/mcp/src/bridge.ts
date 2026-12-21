@@ -376,7 +376,6 @@ export class Bridge {
     // Two rounds: a third server may grab the port between the holder letting go and this one listening.
     for (let round = 0; round < 2 && !(await this.tryListen()); round++) {
       const answer = await this.askHolder("POST", "/handover", this.session);
-      if (answer === "unreachable") continue;
       const info = typeof answer === "object" ? HolderInfoSchema.safeParse(answer.body) : null;
       if (typeof answer === "object" && answer.status === 409 && info?.success) {
         this.otherHolder = info.data.session;
@@ -384,6 +383,11 @@ export class Bridge {
         this.otherIdleInMs = idleInOf(info.data);
         throw new BridgeError("BUSY", `Figloo is working for ${sessionLabel(info.data.session)}; ${whenIdle(this.otherIdleInMs)}`);
       }
+      // Any other answer: what an earlier refusal said about the holder and its tabs no longer holds.
+      this.otherHolder = null;
+      this.otherTabs = [];
+      this.otherIdleInMs = undefined;
+      if (answer === "unreachable") continue;
       if (typeof answer === "object" && answer.status === 503) throw new BridgeError("BUSY", "Figloo is switching to another session; try again in a few seconds.");
       if (typeof answer !== "object" || answer.status !== 200) throw this.holderProblem(answer);
       if (info?.success) from = info.data;
