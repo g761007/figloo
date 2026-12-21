@@ -6,6 +6,8 @@ import { sessionLabel, type ConnectionStatus, type StatusReport, type TabLimitat
 const FIGMA_TOOLS = ["list_pages", "explore_page", "get_anchor", "get_neighbors", "get_visual_neighbors", "inspect_nodes", "capture", "export_asset", "export_assets", "snapshot_layer", "list_comments"];
 /** Tools that select layers, which a guest cannot do; capture still shows the whole page. */
 const SELECTING_TOOLS = ["get_anchor", "get_visual_neighbors", "inspect_nodes", "capture", "export_asset", "export_assets", "snapshot_layer"];
+/** How long after this session's server started the extension may still be on its way to it: it looks for a server every few seconds. */
+const JUST_STARTED_MS = 15_000;
 
 /** What a tab cannot do, from what the extension found in it; the tab's readiness covers tabs Figloo cannot read at all. */
 export function tabLimitations(tab: TabStatus): TabLimitation[] {
@@ -108,6 +110,7 @@ export function statusHint(report: StatusReport, claim: Claim | null = null, now
       return (
         rejectedHint(report) ??
         takeoverHint(report, claim, now) ??
+        justStartedHint(report, now) ??
         "The Figloo extension has not connected. Install it, run `figloo-mcp pair`, and paste the token and port into the extension options page."
       );
     case "NO_DESIGN_TAB":
@@ -139,7 +142,14 @@ function takeoverHint(report: StatusReport, claim: Claim | null, now: number): s
     claim.from && claim.fromExtensionVersion === null
       ? ` No extension was connected to that session either; its Figloo ${claim.from.serverVersion}${older} may be one the extension turned away as incompatible, and an extension from Figloo 0.9.0 or earlier then waits up to a minute before trying again.`
       : "";
-  return `${took}, and the extension has not connected yet. It reconnects on its own within a few seconds: call get_status again.${before} If it has not connected after a minute, ask the user to check the Figloo extension's options page.`;
+  return `${took}, and the extension has not connected yet. It reconnects on its own within a few seconds, or within about a minute when the browser has put the extension to sleep: call get_status again.${before} If it has not connected after a minute, ask the user to check the Figloo extension's options page.`;
+}
+
+/** Right after this session's server started listening, the extension may not have found it yet. */
+function justStartedHint(report: StatusReport, now: number): string | null {
+  const startedAt = report.bridge.listening ? report.bridge.holder?.startedAt : undefined;
+  if (startedAt === undefined || now - startedAt >= JUST_STARTED_MS) return null;
+  return `This session started listening on port ${report.bridge.port} ${Math.max(0, Math.round((now - startedAt) / 1000))} s ago, so the extension may connect within a few seconds: call get_status again. If it still has not connected, the extension may not be installed or paired: install it, run \`figloo-mcp pair\`, and paste the token and port into the extension options page.`;
 }
 
 /** A rough length of time for hints: seconds, minutes, or hours. */

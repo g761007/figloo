@@ -12,6 +12,7 @@ Notable changes to Figloo, newest first, for each version published as a [GitHub
 - After taking the port, a call waits up to 12 seconds for the extension instead of 5, and a `NOT_CONNECTED` then says that the extension is on its way, with `retry: "yes"`, instead of asking the agent to involve the user. `BUSY` says about when the busy session will be idle, and `get_status` says after a takeover which session it took Figloo from, how long that session had been idle, and when its Figloo was older and had no extension connected.
 - The extension tries to reach the MCP server at least every 3 seconds instead of backing off to 30 seconds, and retries 5 seconds after a protocol mismatch instead of 60, since another session's server may take the port meanwhile.
 - The bridge checks the pairing token of a connection before anything else. A connection with a wrong token is refused and changes nothing `get_status` reports, so `get_status` no longer says that an extension offered a token the server does not accept; it says, as when no extension connected, to run `figloo-mcp pair` and paste the token and port into the extension. Any local program can offer a wrong token, and until now one could overwrite what `get_status` reported about the extension.
+- Right after a session starts, `get_status` without the extension says that it may connect within a few seconds before saying how to pair it, and after a takeover it says that the extension can take up to a minute when the browser has put it to sleep.
 
 ### Fixed
 

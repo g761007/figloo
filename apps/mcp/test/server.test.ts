@@ -72,10 +72,20 @@ describe("get_status", () => {
   it("reports DISCONNECTED with a pairing hint while no extension is connected", async () => {
     const bridge = await startBridge();
     bridges.push(bridge);
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(Date.now() + 20_000);
     const report = await callGetStatus(bridge);
     expect(report.status).toBe("DISCONNECTED");
     expect(report.bridge).toEqual({ listening: true, port: bridge.port, error: null, role: "holder", holder: bridge.session });
     expect(report.hint).toBe("The Figloo extension has not connected. Install it, run `figloo-mcp pair`, and paste the token and port into the extension options page.");
+  });
+
+  it("right after the session started, says the extension may still connect within seconds, and how to pair it if not", async () => {
+    const bridge = await startBridge();
+    bridges.push(bridge);
+    const report = await callGetStatus(bridge);
+    expect(report.status).toBe("DISCONNECTED");
+    expect(report.hint).toMatch(new RegExp(`started listening on port ${bridge.port} \\d+ s ago, so the extension may connect within a few seconds: call get_status again\\..*figloo-mcp pair`));
   });
 
   it("asks the extension for fresh tabs and reports READY", async () => {

@@ -87,7 +87,8 @@ const RELISTEN_WINDOW_MS = 2_000;
 const EXTENSION_WAIT_MS = 12_000;
 /**
  * How long after a call took the port the server still expects the extension to arrive, and waits
- * for it: extensions up to 0.9.0 retry a lost connection after up to 30 s, and a rejected one after 60 s.
+ * for it: extensions up to 0.9.0 retry a lost connection after up to 30 s, and a rejected one after 60 s, and
+ * the browser wakes an extension it has put to sleep about once a minute.
  */
 const RECENT_CLAIM_MS = 65_000;
 /** The idle grace holders use by default, for holders that do not say when they will be idle. */
@@ -95,7 +96,7 @@ const DEFAULT_IDLE_GRACE_MS = 10_000;
 /** Advice for a call that took the port but has not seen the extension yet; the extension reconnects on its own. */
 const RECONNECTING_ADVICE: Pick<ErrorInfo, "retry" | "hint"> = {
   retry: "yes",
-  hint: "Figloo just took the extension over for this session, and the extension reconnects on its own within seconds (an extension from Figloo 0.9.0 or earlier can take up to a minute). Call the tool again in a few seconds; get_status says how it stands.",
+  hint: "Figloo just took the extension over for this session, and the extension reconnects on its own within seconds; it can take up to a minute when the browser has put the extension to sleep, or with an extension from Figloo 0.9.0 or earlier. Call the tool again in a few seconds; get_status says how it stands.",
 };
 const MAX_BODY_BYTES = 4_096;
 
