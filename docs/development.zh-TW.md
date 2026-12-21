@@ -11,6 +11,7 @@ pnpm build             # pnpm -r build
 pnpm typecheck         # pnpm -r typecheck
 pnpm test              # pnpm -r test，執行每個套件的 vitest
 pnpm test:integration  # 真實的 Chromium、MCP 程序與 Figma 分頁，見下方說明
+pnpm test:sessions     # 多個真實 MCP 程序共用連接埠，搭配替身擴充功能（先 pnpm build）
 pnpm package           # 建置後把 release 檔案寫到 release/
 pnpm test:release      # 以 release/ 中的檔案執行狀態整合測試
 pnpm --filter @figloo/mcp docs:tools   # 修改工具後重新產生 docs/mcp-tools.md
@@ -23,7 +24,7 @@ claude plugin eval tests/skill-eval --ablation none   # 以假的工具回應檢
 
 `docs/mcp-tools.md` 與伺服器註冊的工具不一致時，`pnpm test` 會失敗。
 
-每次 push 到 `main` 與每個 pull request，GitHub Actions 都會執行 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)：建置、型別檢查、一次一個套件執行單元測試，以及打包。下方的整合測試需要瀏覽器與 Figma 連結，所以在本機執行，另外每天由 [`.github/workflows/figma-canary.yml`](../.github/workflows/figma-canary.yml) 對公開的測試檔執行一次，及早發現 Figma 網頁介面的改版。
+每次 push 到 `main` 與每個 pull request，GitHub Actions 都會執行 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)：建置、型別檢查、一次一個套件執行單元測試、`pnpm test:sessions`，以及打包。下方的整合測試需要瀏覽器與 Figma 連結，所以在本機執行，另外每天由 [`.github/workflows/figma-canary.yml`](../.github/workflows/figma-canary.yml) 對公開的測試檔執行一次，及早發現 Figma 網頁介面的改版。
 
 發佈一個版本：
 

@@ -11,6 +11,7 @@ pnpm build             # pnpm -r build
 pnpm typecheck         # pnpm -r typecheck
 pnpm test              # pnpm -r test (vitest in every package)
 pnpm test:integration  # real Chromium + real MCP process + real Figma tabs, see below
+pnpm test:sessions     # several real MCP processes sharing the port, with a stand-in extension (after pnpm build)
 pnpm package           # build, then write the release files into release/
 pnpm test:release      # the status integration test, run against the files in release/
 pnpm --filter @figloo/mcp docs:tools   # regenerate docs/mcp-tools.md after changing a tool
@@ -23,7 +24,7 @@ claude plugin eval tests/skill-eval --ablation none   # whether the skill's work
 
 `pnpm test` fails when `docs/mcp-tools.md` no longer matches the tools the server registers.
 
-GitHub Actions runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every push to `main` and every pull request: build, typecheck, the unit tests one package at a time, and packaging. The integration tests below need a browser and a Figma link, so they run locally, and once a day in [`.github/workflows/figma-canary.yml`](../.github/workflows/figma-canary.yml) against a public test file, to catch changes in Figma's web UI early.
+GitHub Actions runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every push to `main` and every pull request: build, typecheck, the unit tests one package at a time, `pnpm test:sessions`, and packaging. The integration tests below need a browser and a Figma link, so they run locally, and once a day in [`.github/workflows/figma-canary.yml`](../.github/workflows/figma-canary.yml) against a public test file, to catch changes in Figma's web UI early.
 
 To release a version:
 

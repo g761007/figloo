@@ -27,5 +27,7 @@ jobs:
       - run: pnpm typecheck
       # One package at a time: several suites time WebSocket round trips and UI waits.
       - run: pnpm -r --workspace-concurrency=1 test
+      # Several real servers sharing the bridge port, with a stand-in for the extension; no browser needed.
+      - run: pnpm test:sessions
       # Catches a version bump that missed a file, and packaging that breaks on Linux.
       - run: node scripts/package.mjs
