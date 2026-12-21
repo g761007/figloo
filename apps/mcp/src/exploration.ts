@@ -63,7 +63,8 @@ class ToolFailure extends Error {
 function toolError(error: unknown, extraHints: Record<string, string> = {}) {
   const code = error instanceof BridgeError || error instanceof ToolFailure ? error.code : typeof (error as { code?: unknown })?.code === "string" ? (error as { code: string }).code : "INTERNAL";
   const message = error instanceof Error ? error.message : String(error);
-  const { category, retry, hint } = describeError(code, extraHints);
+  const advice = error instanceof BridgeError ? error.advice : undefined;
+  const { category, retry, hint } = { ...describeError(code, extraHints), ...advice };
   const body = { error: { code, message, hint, category, retry } };
   return { isError: true as const, content: [{ type: "text" as const, text: JSON.stringify(body) }] };
 }

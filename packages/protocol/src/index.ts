@@ -20,6 +20,8 @@ export const ConnectionStatusSchema = z.enum([
   "READY",
   "DEGRADED",
   "INCOMPATIBLE",
+  /** Only from get_status: another agent session is using Figloo, so this one could not take it over yet. */
+  "BUSY",
 ]);
 export type ConnectionStatus = z.infer<typeof ConnectionStatusSchema>;
 
@@ -256,6 +258,11 @@ export const StatusReportSchema = z.object({
     role: z.enum(["holder", "standby"]),
     /** The session the extension serves, when known. */
     holder: SessionIdentitySchema.nullable(),
+    /**
+     * With status BUSY: about how long until the holder counts as idle and get_status or a tool can
+     * take Figloo over, or null while its request runs. Absent otherwise.
+     */
+    holderIdleInMs: z.number().nullable().optional(),
   }),
   extension: z.object({
     connected: z.boolean(),

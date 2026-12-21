@@ -6,12 +6,29 @@ import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Bridge } from "../src/bridge.js";
 import { createServer } from "../src/server.js";
-import { hello, openFakeExtension, pairFakeExtension, sampleTab, startBridge } from "./helpers.js";
+import { hello, openFakeExtension, pairFakeExtension, runReconnectingExtension, sampleTab, startBridge } from "./helpers.js";
 
 const bridges: Bridge[] = [];
+const extensions: Array<{ stop: () => void }> = [];
 afterEach(async () => {
+  for (const extension of extensions.splice(0)) extension.stop();
   await Promise.all(bridges.splice(0).map((bridge) => bridge.stop()));
 });
+
+/** An extension that stays paired with whichever server listens on `port`, and lists `tabs`. */
+function reconnectingExtension(port: number, tabs = [sampleTab()]) {
+  const extension = runReconnectingExtension(port, () => ({ tabs }));
+  extensions.push(extension);
+  return extension;
+}
+
+async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!check()) {
+    if (performance.now() > deadline) throw new Error("condition not met in time");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
 
 async function callGetStatus(bridge: Bridge, refreshTimeoutMs?: number) {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -22,6 +39,33 @@ async function callGetStatus(bridge: Bridge, refreshTimeoutMs?: number) {
   await client.close();
   return StatusReportSchema.parse(result.structuredContent);
 }
+
+async function callTool(bridge: Bridge, name: string, args: Record<string, unknown>) {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await createServer({ bridge, version: "test" }).connect(serverTransport);
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(clientTransport);
+  const result = await client.callTool({ name, arguments: args });
+  await client.close();
+  return result as { isError?: boolean; content: Array<{ type: string; text: string }> };
+}
+
+describe("a Figma tool right after taking Figloo over", () => {
+  it("tells the agent to retry, not to ask the user, while the extension is on its way", async () => {
+    const holder = await startBridge({ project: "alpha" });
+    bridges.push(holder);
+    const standby = await startBridge({ port: holder.port, project: "beta", extensionWaitMs: 100 });
+    bridges.push(standby);
+
+    const result = await callTool(standby, "list_pages", { tabId: 7 });
+
+    expect(result.isError).toBe(true);
+    const { error } = JSON.parse(result.content[0]!.text) as { error: { code: string; retry: string; hint: string; message: string } };
+    expect(error).toMatchObject({ code: "NOT_CONNECTED", retry: "yes", category: "connection" });
+    expect(error.message).toContain(`took Figloo over from ${sessionLabel(holder.session)}`);
+    expect(error.hint).toMatch(/reconnects on its own.*Call the tool again in a few seconds/);
+  });
+});
 
 describe("get_status", () => {
   it("reports DISCONNECTED with a pairing hint while no extension is connected", async () => {
@@ -69,7 +113,7 @@ describe("get_status", () => {
   });
 
   it("says which side to update when the extension and the server speak different protocol versions", async () => {
-    const bridge = await startBridge({ serverVersion: "0.5.0" });
+    const bridge = await startBridge({ serverVersion: "0.5.0", extensionWaitMs: 100 });
     bridges.push(bridge);
     const older = await openFakeExtension(bridge.port);
     older.send(hello({ protocolVersion: "0.2.0", extensionVersion: "0.3.1" }));
@@ -81,8 +125,25 @@ describe("get_status", () => {
     const newer = await openFakeExtension(bridge.port);
     newer.send(hello({ protocolVersion: "9.0.0", extensionVersion: "9.1.0" }));
     await newer.closed;
+    // This server lets go of the port for a newer one; get_status takes it back to look, and waits briefly for the extension.
+    await until(() => !bridge.listening);
     report = await callGetStatus(bridge);
     expect(report.hint).toMatch(/update the Figloo plugin or server to 9\.1\.0/);
+  });
+
+  it("after the extension turned this server away as too old, says so and that the port is left free", async () => {
+    const bridge = await startBridge({ extensionWaitMs: 2_000 });
+    bridges.push(bridge);
+    const newer = runReconnectingExtension(bridge.port, undefined, { protocolVersion: "9.0.0", extensionVersion: "9.1.0" });
+    extensions.push(newer);
+    await until(() => !bridge.listening);
+
+    const report = await callGetStatus(bridge);
+
+    // get_status took the port, the extension came back and turned it away again, so it let go once more.
+    expect(report.bridge).toMatchObject({ listening: false, role: "standby" });
+    expect(report.status).toBe("DISCONNECTED");
+    expect(report.hint).toMatch(/update the Figloo plugin or server to 9\.1\.0.*leaves port \d+ free for a session running a newer Figloo/);
   });
 
   it("asks to pair again when the extension offers a token the server does not accept, and forgets that once it connects", async () => {
@@ -101,25 +162,65 @@ describe("get_status", () => {
     ext.ws.close();
   });
 
-  it("names the holder while standing by, without taking the extension from it", async () => {
+  it("takes Figloo over from an idle session and reports the extension's fresh tabs", async () => {
     const holder = await startBridge({ project: "alpha" });
     bridges.push(holder);
-    const ext = await pairFakeExtension(holder.port);
-    ext.send({ type: "tabs", tabs: [sampleTab()] });
-    await new Promise((r) => setTimeout(r, 20));
+    reconnectingExtension(holder.port);
+    await until(() => holder.connected);
     const standby = await startBridge({ port: holder.port, project: "beta" });
     bridges.push(standby);
 
     const report = await callGetStatus(standby);
 
-    expect(report.bridge).toMatchObject({ listening: false, role: "standby", holder: holder.session, error: null });
-    expect(report.hint).toContain(`Figloo is serving ${sessionLabel(holder.session)}`);
-    // The holder's tabs give the agent a tabId to call a tool with, which then takes over.
+    expect(report.status).toBe("READY");
+    expect(report.bridge).toMatchObject({ listening: true, role: "holder", holder: standby.session, error: null });
+    expect(report.extension.connected).toBe(true);
+    expect(report.tabsFresh).toBe(true);
+    expect(report.tabs.map((tab) => tab.tabId)).toEqual([7]);
+    expect(report.hint).toBeNull();
+    expect(holder.role).toBe("standby");
+  });
+
+  it("reports BUSY with the busy session's name, when it will be idle, and its tabs, without taking over", async () => {
+    const holder = await startBridge({ project: "alpha" });
+    bridges.push(holder);
+    const ext = await pairFakeExtension(holder.port);
+    ext.send({ type: "tabs", tabs: [sampleTab()] });
+    void ext.next((m) => m.type === "request").then((request) => {
+      ext.send({ type: "response", id: (request as { id: string }).id, ok: true, result: { tabs: [sampleTab()] } });
+    });
+    await holder.request("refresh_tabs");
+    const standby = await startBridge({ port: holder.port, project: "beta" });
+    bridges.push(standby);
+
+    const report = await callGetStatus(standby);
+
+    expect(report.status).toBe("BUSY");
+    expect(report.bridge).toMatchObject({ listening: false, role: "standby", holder: holder.session });
+    expect(report.bridge.holderIdleInMs).toBeGreaterThan(5_000);
+    expect(report.bridge.holderIdleInMs).toBeLessThanOrEqual(10_000);
+    expect(report.hint).toMatch(new RegExp(`Figloo is working for ${escape(sessionLabel(holder.session))}; it counts as idle in about \\d+ s.*get_status or the Figma tool you need takes Figloo over`));
+    // The holder's tabs give the agent a tabId for when it is its turn.
     expect(report.tabs.map((tab) => tab.tabId)).toEqual([7]);
     expect(report.tabsFresh).toBe(false);
+    expect(holder.role).toBe("holder");
     expect(holder.connected).toBe(true);
-    expect(ext.messages.filter((m) => m.type === "request")).toEqual([]);
     ext.ws.close();
+  });
+
+  it("after taking over from a session with no extension, says the extension is on its way and why it may be slow", async () => {
+    const holder = await startBridge({ project: "alpha", serverVersion: "0.7.0" });
+    bridges.push(holder);
+    const standby = await startBridge({ port: holder.port, project: "beta", serverVersion: "0.9.1", extensionWaitMs: 100 });
+    bridges.push(standby);
+
+    const report = await callGetStatus(standby);
+
+    expect(report.status).toBe("DISCONNECTED");
+    expect(report.bridge).toMatchObject({ role: "holder", holder: standby.session });
+    expect(report.hint).toMatch(
+      new RegExp(`took Figloo over from ${escape(sessionLabel(holder.session))}, which had been idle for \\d+ s, \\d+ s ago, and the extension has not connected yet.*call get_status again.*Figloo 0\\.7\\.0 \\(older than this session's 0\\.9\\.1\\)`),
+    );
   });
 
   it("asks for a restart while an older Figloo that cannot hand over holds the port", async () => {
@@ -222,3 +323,7 @@ describe("get_status", () => {
     ext.ws.close();
   });
 });
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

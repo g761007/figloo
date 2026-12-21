@@ -34,6 +34,7 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       description:
         "Report whether the Figloo browser extension is connected, which Figma design tabs are open, and what each tab can read. Call this first. " +
+        "When another agent session holds Figloo and has been idle for 10 seconds, this takes it over, as any Figma tool would, and waits a few seconds for the extension; while that session is working, the status is BUSY with when to try again. " +
         "Each tab lists its limitations: what Figloo cannot do there, such as in a guest session or with Figma's screen reader mirror off, the tools that fail or do less, and what the user can do about it.",
       outputSchema: StatusReportSchema,
     },
@@ -57,9 +58,13 @@ export function createServer(deps: ServerDeps): McpServer {
   return server;
 }
 
-/** Asks the extension for fresh tab statuses when it is connected, then assembles the report. */
+/**
+ * Takes Figloo over from an idle session like a tool call would, asks the extension for fresh tab
+ * statuses when it is connected, then assembles the report.
+ */
 export async function buildStatusReport(bridge: Bridge, refreshTimeoutMs = 3_000): Promise<StatusReport> {
-  await bridge.lookupHolder();
+  const problem = await bridge.claimForStatus();
+  const busy = problem?.code === "BUSY";
   let { tabs } = bridge.getTabs();
   let tabsFresh = false;
   if (bridge.connected) {
@@ -71,9 +76,16 @@ export async function buildStatusReport(bridge: Bridge, refreshTimeoutMs = 3_000
     }
   }
   const report: StatusReport = {
-    status: overallStatus(bridge.connected, tabs),
+    status: busy ? "BUSY" : overallStatus(bridge.connected, tabs),
     protocolVersion: PROTOCOL_VERSION,
-    bridge: { listening: bridge.listening, port: bridge.port, error: bridge.listenError, role: bridge.role, holder: bridge.holder },
+    bridge: {
+      listening: bridge.listening,
+      port: bridge.port,
+      error: problem && !bridge.listening ? problem.message : bridge.listenError,
+      role: bridge.role,
+      holder: bridge.holder,
+      ...(busy ? { holderIdleInMs: bridge.holderIdleInMs ?? null } : {}),
+    },
     extension: {
       connected: bridge.connected,
       extensionVersion: bridge.extension?.extensionVersion ?? null,
@@ -87,6 +99,6 @@ export async function buildStatusReport(bridge: Bridge, refreshTimeoutMs = 3_000
     tabsFresh,
     hint: null,
   };
-  report.hint = statusHint(report);
+  report.hint = statusHint(report, bridge.recentlyClaimed ? bridge.claim : null);
   return report;
 }

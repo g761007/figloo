@@ -1,3 +1,4 @@
+import type { Claim } from "./bridge.js";
 import { compareVersions } from "./versions.js";
 import { sessionLabel, type ConnectionStatus, type StatusReport, type TabLimitation, type TabStatus } from "@figloo/protocol";
 
@@ -84,20 +85,31 @@ export function overallStatus(connected: boolean, tabs: TabStatus[]): Connection
   return "INCOMPATIBLE";
 }
 
-/** A one-line next step for the agent, or null when nothing needs attention. */
-export function statusHint(report: StatusReport): string | null {
+/**
+ * A one-line next step for the agent, or null when nothing needs attention. `claim` is this session's
+ * recent takeover of the port, after which the extension may still be on its way.
+ */
+export function statusHint(report: StatusReport, claim: Claim | null = null, now = Date.now()): string | null {
   const usable = report.tabs.filter((tab) => tab.readiness === "READY" || tab.readiness === "DEGRADED").length;
   const choose = usable > 1 ? `${usable} Figma design tabs are open: use the tabId in the prompt the user pasted, or ask the user which file to work on.` : null;
+  if (report.status === "BUSY") {
+    const busy = `${report.bridge.error ?? "Figloo is working for another agent session."} get_status or the Figma tool you need takes Figloo over once that session is idle; the tabs listed are as that session last saw them.`;
+    return [busy, choose].filter(Boolean).join(" ");
+  }
   if (report.bridge.role === "standby") {
-    if (report.bridge.holder) {
-      const serving = `Figloo is serving ${sessionLabel(report.bridge.holder)} right now; tabs are as that session last saw them. Any Figloo tool that needs Figma takes over once that session has been idle for 10 seconds.`;
-      return [serving, choose].filter(Boolean).join(" ");
+    const rejected = rejectedHint(report);
+    if (rejected && report.extension.rejected?.reason === "protocol" && compareVersions(report.extension.rejected.protocolVersion, report.protocolVersion) > 0) {
+      return `${rejected} Until then this session leaves port ${report.bridge.port} free for a session running a newer Figloo.`;
     }
     return `The local bridge is not listening on port ${report.bridge.port}${report.bridge.error ? `: ${report.bridge.error}` : ""}.`;
   }
   switch (report.status) {
     case "DISCONNECTED":
-      return rejectedHint(report) ?? "The Figloo extension has not connected. Install it, run `figloo-mcp pair`, and paste the token and port into the extension options page.";
+      return (
+        rejectedHint(report) ??
+        takeoverHint(report, claim, now) ??
+        "The Figloo extension has not connected. Install it, run `figloo-mcp pair`, and paste the token and port into the extension options page."
+      );
     case "NO_DESIGN_TAB":
       return "No Figma design tab is open in the paired browser. Open a file under https://www.figma.com/design/ and call get_status again.";
     case "LOADING":
@@ -114,6 +126,30 @@ export function statusHint(report: StatusReport): string | null {
   }
 }
 
+/** After this session took the port: from whom, and that the extension is still on its way. */
+function takeoverHint(report: StatusReport, claim: Claim | null, now: number): string | null {
+  if (!claim) return null;
+  const ago = `${Math.max(0, Math.round((now - claim.at) / 1000))} s ago`;
+  const took = claim.from
+    ? `This session took Figloo over from ${sessionLabel(claim.from)}${claim.fromIdleMs === null ? "" : `, which had been idle for ${duration(claim.fromIdleMs)},`} ${ago}`
+    : `This session took the free port ${report.bridge.port} ${ago}`;
+  const ours = report.bridge.holder?.serverVersion;
+  const older = claim.from && ours && compareVersions(claim.from.serverVersion, ours) < 0 ? ` (older than this session's ${ours})` : "";
+  const before =
+    claim.from && claim.fromExtensionVersion === null
+      ? ` No extension was connected to that session either; its Figloo ${claim.from.serverVersion}${older} may be one the extension turned away as incompatible, and an extension from Figloo 0.9.0 or earlier then waits up to a minute before trying again.`
+      : "";
+  return `${took}, and the extension has not connected yet. It reconnects on its own within a few seconds: call get_status again.${before} If it has not connected after a minute, ask the user to check the Figloo extension's options page.`;
+}
+
+/** A rough length of time for hints: seconds, minutes, or hours. */
+function duration(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 90) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+}
+
 /** Why the bridge turned the extension away, and which side the user should update or pair again. */
 function rejectedHint(report: StatusReport): string | null {
   const rejected = report.extension.rejected;
@@ -122,8 +158,9 @@ function rejectedHint(report: StatusReport): string | null {
   if (rejected.reason === "token") {
     return `${extension} offered a pairing token this server does not accept. Ask the user to run \`figloo-mcp pair\` and paste the token and port into the extension options page.`;
   }
-  const server = report.bridge.holder?.serverVersion ?? "this server";
-  const speaks = `${extension} speaks bridge protocol ${rejected.protocolVersion}, and the server ${server} speaks ${report.protocolVersion}.`;
+  // A server that let go of the port knows no holder, so it speaks for itself.
+  const server = report.bridge.holder?.serverVersion ?? "this server's version";
+  const speaks = `${extension} speaks bridge protocol ${rejected.protocolVersion}, and ${report.bridge.holder ? `the server ${server}` : "this server"} speaks ${report.protocolVersion}.`;
   return compareVersions(rejected.protocolVersion, report.protocolVersion) < 0
     ? `${speaks} Ask the user to update the extension to ${server}, from the release files of that version or by building it, reload it on the browser's extensions page, and reload the Figma tab.`
     : `${speaks} Ask the user to update the Figloo plugin or server to ${rejected.extensionVersion}, then start a new agent session.`;
